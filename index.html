@@ -1,0 +1,2594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Low-Poly Deer Hunt V8 — Mythic Edition</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; overflow: hidden; background: #1e2a38; font-family: 'Segoe UI', sans-serif; user-select: none; touch-action: none; }
+    #hud { position: absolute; top: 12px; left: 16px; color: white; text-shadow: 1px 1px 4px rgba(0,0,0,0.9); font-size: 14px; pointer-events: none; line-height: 1.45; z-index: 4; }
+    #role-badge { display: inline-block; padding: 3px 9px; border-radius: 5px; font-weight: bold; font-size: 12px; margin-bottom: 3px; background: rgba(0,0,0,0.72); border: 1px solid rgba(255,255,255,0.25); }
+    #touch-toggle { pointer-events: auto; background: rgba(0,0,0,0.72); color: #81d4fa; border: 1px solid rgba(255,255,255,0.3); border-radius: 5px; padding: 3px 8px; font-size: 11px; font-weight: bold; margin-left: 6px; cursor: pointer; }
+    #timer { position: absolute; top: 12px; right: 18px; color: #ffeb3b; text-shadow: 1px 1px 5px rgba(0,0,0,0.9); font-size: 28px; font-weight: bold; pointer-events: none; text-align: right; z-index: 4; }
+    #phase-label { font-size: 11px; color: #fff; font-weight: normal; letter-spacing: 0.9px; }
+    .bar-wrap { width: 160px; height: 7px; background: rgba(0,0,0,0.55); border-radius: 4px; overflow: hidden; margin-top: 4px; border: 1px solid rgba(255,255,255,0.25); }
+    #stamina-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #29b6f6, #81d4fa); }
+    #stealth-wrap { display: none; }
+    #stealth-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #ff9800, #00e676); }
+    #stealth-label { font-size: 11px; color: #a5d6a7; display: none; font-weight: bold; }
+
+    /* Bottom Desktop Loadout Bar */
+    #bottom-bar { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: none; z-index: 4; flex-wrap: nowrap; }
+    .slot { background: rgba(12, 18, 16, 0.84); border: 1.5px solid rgba(255,255,255,0.25); color: #eee; padding: 5px 8px; border-radius: 8px; font-size: 11px; text-align: center; min-width: 78px; white-space: nowrap; }
+    .slot.active { border-color: #ffeb3b; background: rgba(46, 125, 50, 0.62); }
+    .slot.special { border-color: #ff9800; background: rgba(230, 81, 0, 0.72); }
+    .slot.mythic { border-color: #ff1744; background: rgba(140, 0, 25, 0.78); box-shadow: 0 0 10px rgba(255,23,68,0.5); }
+    .slot b { display: block; font-size: 12px; color: #fff; }
+    .slot span { font-size: 10px; color: #cfd8dc; }
+
+    #crosshair { position: absolute; top: 50%; left: 50%; width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.85); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 3; transition: border-color 0.15s; }
+    #dot { position: absolute; top: 50%; left: 50%; width: 4px; height: 4px; background: #ffeb3b; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; z-index: 3; }
+    #toast { position: absolute; top: 15%; left: 50%; transform: translateX(-50%); color: #ffeb3b; background: rgba(0,0,0,0.82); padding: 7px 16px; border-radius: 8px; font-size: 15px; font-weight: bold; text-shadow: 1px 1px 4px #000; opacity: 0; transition: opacity 0.25s; pointer-events: none; white-space: nowrap; z-index: 8; max-width: 92vw; overflow: hidden; text-overflow: ellipsis; border: 1px solid rgba(255,255,255,0.18); }
+    #vision-vignette { position: absolute; inset: 0; pointer-events: none; transition: box-shadow 0.35s; z-index: 2; }
+    #flash-overlay { position: absolute; inset: 0; background: rgba(255, 225, 110, 0); pointer-events: none; z-index: 3; transition: background 0.1s; }
+    #asteroid-hint { position: absolute; top: 24%; left: 50%; transform: translateX(-50%); background: rgba(183, 28, 28, 0.9); color: #fff; padding: 8px 18px; border-radius: 10px; font-weight: bold; font-size: 14px; display: none; z-index: 7; border: 1.5px solid #ffab40; pointer-events: none; }
+
+    /* Click-to-Play Overlay (Fixes Chromebook Host Pointer-Lock Block!) */
+    #resume-hint { position: absolute; inset: 0; background: rgba(0,0,0,0.52); color: #fff; display: none; align-items: center; justify-content: center; flex-direction: column; cursor: pointer; z-index: 9; text-align: center; }
+    #resume-box { background: rgba(20, 32, 24, 0.95); border: 2px solid #81c784; padding: 18px 30px; border-radius: 12px; font-size: 16px; font-weight: bold; box-shadow: 0 8px 30px rgba(0,0,0,0.6); }
+    #resume-box span { display: block; font-size: 12px; font-weight: normal; color: #cfd8dc; margin-top: 6px; }
+    #rotate-tip { display: none; position: absolute; top: 56px; left: 50%; transform: translateX(-50%); background: rgba(230, 81, 0, 0.9); color: #fff; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: bold; z-index: 7; pointer-events: none; }
+
+    /* MOBILE TOUCH CONTROLS */
+    #touch-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; display: none; }
+    #look-zone { position: absolute; top: 0; right: 0; width: 62%; height: 100%; pointer-events: auto; touch-action: none; }
+    #joy-zone { position: absolute; bottom: 18px; left: 18px; width: 132px; height: 132px; border-radius: 50%; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.28); pointer-events: auto; touch-action: none; display: flex; align-items: center; justify-content: center; }
+    #joy-knob { width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,0.55); border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.4); transform: translate(0px, 0px); pointer-events: none; }
+    #touch-buttons { position: absolute; bottom: 14px; right: 14px; pointer-events: none; display: flex; flex-direction: column; align-items: flex-end; gap: 7px; }
+    .t-row { display: flex; gap: 7px; align-items: center; }
+    .t-btn { pointer-events: auto; touch-action: none; background: rgba(18, 28, 22, 0.78); color: #fff; border: 1.5px solid rgba(255,255,255,0.35); border-radius: 50%; width: 50px; height: 50px; font-size: 10px; font-weight: bold; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1.15; box-shadow: 0 3px 8px rgba(0,0,0,0.45); }
+    .t-btn:active, .t-btn.pressed { background: rgba(67, 160, 71, 0.9); border-color: #ffeb3b; transform: scale(0.94); }
+    .t-btn.big { width: 72px; height: 72px; font-size: 12px; background: rgba(211, 47, 47, 0.85); border-color: #ff8a80; }
+    .t-btn.pill { border-radius: 12px; width: auto; min-width: 60px; height: 38px; padding: 0 8px; font-size: 10px; }
+    .t-btn.jump { background: rgba(2, 136, 209, 0.82); border-color: #81d4fa; }
+    .t-btn.clone { background: rgba(255, 111, 0, 0.82); border-color: #ffd54f; }
+
+    /* Lobby & End Overlay */
+    #overlay { position: absolute; inset: 0; background: radial-gradient(circle at center, rgba(20, 38, 26, 0.93), rgba(8, 12, 12, 0.96)); color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px; z-index: 12; overflow-y: auto; }
+    h1 { margin: 0 0 6px 0; letter-spacing: 1.4px; color: #a5d6a7; font-size: 26px; text-shadow: 0 2px 12px rgba(76, 175, 80, 0.45); }
+    p { max-width: 610px; line-height: 1.45; color: #e0f2f1; font-size: 13px; margin: 4px 0; }
+    .lobby-box { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; padding: 14px 18px; margin-top: 10px; display: flex; flex-direction: column; gap: 9px; width: 100%; max-width: 490px; }
+    .row { display: flex; gap: 8px; justify-content: center; align-items: center; flex-wrap: wrap; }
+    button.menu-btn { background: #43a047; color: white; border: none; padding: 9px 13px; border-radius: 7px; font-size: 13.5px; font-weight: bold; cursor: pointer; }
+    button.menu-btn:hover { background: #4caf50; }
+    button.secondary { background: #0288d1; }
+    button.solo { background: #546e7a; }
+    button.solo-deer { background: #d84315; }
+    input { padding: 8px 10px; border-radius: 7px; border: 1px solid #888; font-size: 15px; width: 105px; text-align: center; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; }
+    #status-msg { color: #ffeb3b; font-weight: bold; font-size: 13px; min-height: 18px; }
+    .controls-guide { font-size: 11px; color: #cfd8dc; background: rgba(0,0,0,0.42); padding: 9px; border-radius: 8px; line-height: 1.5; text-align: left; }
+
+    @media (orientation: portrait) { #rotate-tip { display: block; } }
+  </style>
+</head>
+<body>
+  <div id="vision-vignette"></div>
+  <div id="flash-overlay"></div>
+  <div id="rotate-tip">Rotate phone to Landscape (Horizontal) for best controls</div>
+  <div id="asteroid-hint">☄️ AIM TARGET & PRESS [SPACE] / CLICK TO LAUNCH ASTEROID SHOWER!</div>
+
+  <div id="hud">
+    <div id="role-badge">ROLE: BOWMAN</div>
+    <button id="touch-toggle">Touch UI: AUTO</button><br>
+    <span id="stats-text">Strikes: <span id="strikes">0</span>/7 | Orbs: 0/5</span>
+    <div class="bar-wrap"><div id="stamina-bar"></div></div>
+    <div id="stealth-label">STEALTH CLONE CHARGE: 0%</div>
+    <div class="bar-wrap" id="stealth-wrap"><div id="stealth-bar"></div></div>
+  </div>
+  <div id="timer">
+    <div id="clock-text">10:00</div>
+    <div id="phase-label">BRIGHT DAY</div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="dot"></div>
+  <div id="toast">ALERT</div>
+  <div id="resume-hint">
+    <div id="resume-box">
+      CLICK HERE TO ACTIVATE CONTROLS
+      <span>Lock mouse to aim, move with WASD & shoot</span>
+    </div>
+  </div>
+  <div id="bottom-bar"></div>
+
+  <!-- MOBILE TOUCH LAYER -->
+  <div id="touch-layer">
+    <div id="look-zone"></div>
+    <div id="joy-zone"><div id="joy-knob"></div></div>
+    <div id="touch-buttons"></div>
+  </div>
+
+  <div id="overlay">
+    <h1 id="title">DEER HUNT V8 — MYTHIC EDITION</h1>
+    <p id="desc">Upgraded 320×320 Forest with <b>Custom 3D Bows</b>, <b>Agni Astra</b> (10s burn trail), <b>Indrastra</b> (clone-breaker), <b>AsteroidBlast</b>, <b>5-Clone Escape</b> & <b>Tactical Ranger Outfit</b>!</p>
+
+    <div class="lobby-box" id="lobby-controls">
+      <div class="row">
+        <button class="menu-btn" id="btn-host">Host 2-Player (Bowman)</button>
+        <input id="join-code" maxlength="4" placeholder="CODE" />
+        <button class="menu-btn secondary" id="btn-join">Join (Imposter)</button>
+      </div>
+      <div class="row">
+        <button class="menu-btn solo" id="btn-solo-archer">Solo as Bowman (vs AI)</button>
+        <button class="menu-btn solo-deer" id="btn-solo-deer">Solo as Imposter Deer (vs AI)</button>
+      </div>
+      <div id="status-msg"></div>
+      <div class="controls-guide">
+        <b>Bowman:</b> WASD Move | Space Jump | Shift Sprint | C Crouch | <b>1/2/3</b> Bows (Recurve/Royal/High-Tech) | <b>R</b> Arrows | <b>Q</b> Vision (15s)<br>
+        <b>Imposter:</b> WASD Walk | Space Jump | <b>E</b> Eat Grass | <b>X</b> Emote | <b>Q</b> Panic | <b>F</b> Camo | <b>G</b> 10s Invis | <b>V</b> 5-Clone Escape | <b>Click</b> Dark Bow (Revenge)<br>
+        <b>Codes:</b> <code>0000</code> (Unlimited Brahma / Infinite Clones) • <code>4444</code> (Summon AsteroidBlast)
+      </div>
+    </div>
+
+    <button class="menu-btn" id="btn-restart" style="display:none; margin-top:14px;" onclick="location.reload()">Back to Lobby</button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script>
+    // --- 1. PROCEDURAL TEXTURES ---
+    function createProceduralTexture(type) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      if (type === 'grass') {
+        ctx.fillStyle = '#387d34'; ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 4800; i++) {
+          ctx.fillStyle = i % 3 === 0 ? '#4ca644' : (i % 3 === 1 ? '#2c6227' : '#66bb6a');
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 5);
+        }
+      } else if (type === 'bark') {
+        ctx.fillStyle = '#4e342e'; ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 420; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#3e2723' : '#6d4c41';
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 28);
+        }
+      } else if (type === 'rock') {
+        ctx.fillStyle = '#6f7378'; ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 1200; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#5a5e63' : '#969ba1';
+          ctx.fillRect(Math.random() * 256, Math.random() * 256, 6, 6);
+        }
+      } else if (type === 'water') {
+        ctx.fillStyle = '#1282c0'; ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = 'rgba(255,255,255,0.24)'; ctx.lineWidth = 2;
+        for (let i = 0; i < 50; i++) {
+          ctx.beginPath();
+          ctx.arc(Math.random() * 256, Math.random() * 256, 8 + Math.random() * 24, 0, Math.PI);
+          ctx.stroke();
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      if (type === 'grass') tex.repeat.set(42, 42);
+      if (type === 'water') tex.repeat.set(4, 4);
+      return tex;
+    }
+
+    const grassTex = createProceduralTexture('grass');
+    const barkTex = createProceduralTexture('bark');
+    const rockTex = createProceduralTexture('rock');
+    const waterTex = createProceduralTexture('water');
+
+    // --- 2. LAZY WEB AUDIO SYNTHESIZER (ZERO WARNINGS) ---
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+    ['pointerdown', 'touchstart', 'keydown'].forEach(ev => {
+      window.addEventListener(ev, () => getAudioCtx(), { once: true, passive: true });
+    });
+
+    function playSound(type) {
+      const ctx = getAudioCtx(); if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      const now = ctx.currentTime;
+
+      if (type === 'draw') {
+        osc.type = 'sine'; osc.frequency.setValueAtTime(110, now); osc.frequency.linearRampToValueAtTime(200, now + 0.22);
+        gain.gain.setValueAtTime(0.07, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.start(now); osc.stop(now + 0.22);
+      } else if (type === 'shoot') {
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(380, now); osc.frequency.exponentialRampToValueAtTime(85, now + 0.16);
+        gain.gain.setValueAtTime(0.25, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+        osc.start(now); osc.stop(now + 0.16);
+      } else if (type === 'jump') {
+        osc.type = 'sine'; osc.frequency.setValueAtTime(160, now); osc.frequency.exponentialRampToValueAtTime(320, now + 0.14);
+        gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.start(now); osc.stop(now + 0.14);
+      } else if (type === 'ice') {
+        osc.type = 'sine'; osc.frequency.setValueAtTime(1020, now); osc.frequency.exponentialRampToValueAtTime(440, now + 0.26);
+        gain.gain.setValueAtTime(0.22, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.26);
+        osc.start(now); osc.stop(now + 0.26);
+      } else if (type === 'fire') {
+        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(210, now); osc.frequency.exponentialRampToValueAtTime(65, now + 0.35);
+        gain.gain.setValueAtTime(0.22, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+        osc.start(now); osc.stop(now + 0.36);
+      } else if (type === 'electric') {
+        osc.type = 'square'; osc.frequency.setValueAtTime(920, now); osc.frequency.setValueAtTime(480, now + 0.05); osc.frequency.exponentialRampToValueAtTime(120, now + 0.25);
+        gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.start(now); osc.stop(now + 0.26);
+      } else if (type === 'thunder') {
+        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(140, now); osc.frequency.exponentialRampToValueAtTime(35, now + 0.9);
+        gain.gain.setValueAtTime(0.35, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.92);
+        osc.start(now); osc.stop(now + 0.92);
+      } else if (type === 'meteor') {
+        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(180, now); osc.frequency.exponentialRampToValueAtTime(28, now + 0.65);
+        gain.gain.setValueAtTime(0.32, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+        osc.start(now); osc.stop(now + 0.68);
+      } else if (type === 'pickup' || type === 'cheat') {
+        osc.type = 'sine'; osc.frequency.setValueAtTime(520, now); osc.frequency.setValueAtTime(780, now + 0.08);
+        if (type === 'cheat') osc.frequency.setValueAtTime(1040, now + 0.16);
+        gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.start(now); osc.stop(now + 0.3);
+      } else if (type === 'spell') {
+        osc.type = 'sine'; osc.frequency.setValueAtTime(320, now); osc.frequency.exponentialRampToValueAtTime(640, now + 0.28);
+        gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+        osc.start(now); osc.stop(now + 0.28);
+      } else if (type === 'eat') {
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(220, now); osc.frequency.setValueAtTime(165, now + 0.07);
+        gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.start(now); osc.stop(now + 0.14);
+      } else if (type === 'heartbeat') {
+        osc.type = 'sine'; osc.frequency.setValueAtTime(62, now); osc.frequency.exponentialRampToValueAtTime(36, now + 0.14);
+        gain.gain.setValueAtTime(0.24, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.start(now); osc.stop(now + 0.15);
+      } else if (type === 'rustle') {
+        osc.type = 'square'; osc.frequency.setValueAtTime(95, now); osc.frequency.linearRampToValueAtTime(60, now + 0.12);
+        gain.gain.setValueAtTime(0.06, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.start(now); osc.stop(now + 0.12);
+      } else if (type === 'thud') {
+        osc.type = 'sine'; osc.frequency.setValueAtTime(120, now); osc.frequency.exponentialRampToValueAtTime(45, now + 0.1);
+        gain.gain.setValueAtTime(0.16, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+        osc.start(now); osc.stop(now + 0.1);
+      } else if (type === 'strike') {
+        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(155, now); osc.frequency.linearRampToValueAtTime(75, now + 0.35);
+        gain.gain.setValueAtTime(0.24, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+        osc.start(now); osc.stop(now + 0.35);
+      } else if (type === 'win') {
+        osc.type = 'sine'; osc.frequency.setValueAtTime(440, now); osc.frequency.setValueAtTime(660, now + 0.14); osc.frequency.setValueAtTime(880, now + 0.28);
+        gain.gain.setValueAtTime(0.25, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.52);
+        osc.start(now); osc.stop(now + 0.52);
+      }
+    }
+
+    function flashScreen(rgba, ms = 120) {
+      const f = document.getElementById('flash-overlay');
+      f.style.background = rgba;
+      setTimeout(() => f.style.background = 'rgba(0,0,0,0)', ms);
+    }
+
+    function createRng(seed) {
+      let s = seed >>> 0;
+      return function() {
+        s += 0x6D2B79F5;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // --- 3. SCENE, ENHANCED RENDERER, SKY DOME & LIGHTING ---
+    const scene = new THREE.Scene();
+    const skyColor = new THREE.Color(0x88c9e8);
+    scene.background = skyColor;
+    const fog = new THREE.FogExp2(0x88c9e8, 0.0058);
+    scene.fog = fog;
+
+    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 360);
+    scene.add(camera);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x2f5e32, 0.72));
+    const sun = new THREE.DirectionalLight(0xfff1d0, 1.1);
+    sun.position.set(70, 105, 55);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.camera.near = 10; sun.shadow.camera.far = 290;
+    const dShadow = 135;
+    sun.shadow.camera.left = -dShadow; sun.shadow.camera.right = dShadow;
+    sun.shadow.camera.top = dShadow; sun.shadow.camera.bottom = -dShadow;
+    scene.add(sun);
+
+    // Glowing Sun/Moon Disc + Twinkling Stars
+    const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfff59d }));
+    sunDisc.position.set(110, 125, -140);
+    scene.add(sunDisc);
+
+    const starGeo = new THREE.BufferGeometry();
+    const starVerts = new Float32Array(320 * 3);
+    for (let i = 0; i < 320; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI * 0.44;
+      const r = 210;
+      starVerts[i * 3] = Math.cos(theta) * Math.sin(phi) * r;
+      starVerts[i * 3 + 1] = Math.cos(phi) * r + 25;
+      starVerts[i * 3 + 2] = Math.sin(theta) * Math.sin(phi) * r;
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starVerts, 3));
+    const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.1, transparent: true, opacity: 0 });
+    scene.add(new THREE.Points(starGeo, starMat));
+
+    // Floating Atmospheric Pollen / Falling Leaves
+    const pollenGeo = new THREE.BufferGeometry();
+    const pollenVerts = new Float32Array(220 * 3);
+    for (let i = 0; i < 220; i++) {
+      pollenVerts[i * 3] = (Math.random() - 0.5) * 260;
+      pollenVerts[i * 3 + 1] = 1 + Math.random() * 14;
+      pollenVerts[i * 3 + 2] = (Math.random() - 0.5) * 260;
+    }
+    pollenGeo.setAttribute('position', new THREE.BufferAttribute(pollenVerts, 3));
+    const pollenPoints = new THREE.Points(pollenGeo, new THREE.PointsMaterial({ color: 0xfff9c4, size: 0.22, transparent: true, opacity: 0.55 }));
+    scene.add(pollenPoints);
+
+    // --- 4. EXPANDED 320x320 TERRAIN, PROPS, POND & EXCLUSIVE PICKUPS ---
+    const MAP_LIMIT = 148;
+    const pondPos = { x: -24, z: -22, r: 14 };
+    function getGroundHeight(x, z) {
+      const distPond = Math.hypot(x - pondPos.x, z - pondPos.z);
+      const pondBlend = Math.max(0, Math.min(1, (distPond - pondPos.r) / 12));
+      return ((Math.sin(x * 0.04) * Math.cos(z * 0.04) * 2.4) + (Math.sin(x * 0.085 + z * 0.065) * 0.8)) * pondBlend;
+    }
+
+    const groundGeo = new THREE.PlaneGeometry(320, 320, 80, 80);
+    groundGeo.rotateX(-Math.PI / 2);
+    const posAttr = groundGeo.attributes.position;
+    const colors = [];
+    for (let i = 0; i < posAttr.count; i++) {
+      const x = posAttr.getX(i), z = posAttr.getZ(i);
+      const y = getGroundHeight(x, z);
+      posAttr.setY(i, y);
+      const dPond = Math.hypot(x - pondPos.x, z - pondPos.z);
+      if (dPond < pondPos.r + 6) colors.push(0.95, 0.87, 0.72);
+      else if (y > 1.8) colors.push(0.75, 0.82, 0.72);
+      else colors.push(1.0, 1.0, 1.0);
+    }
+    groundGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    groundGeo.computeVertexNormals();
+    const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ map: grassTex, vertexColors: true, roughness: 0.9 }));
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const shore = new THREE.Mesh(new THREE.CircleGeometry(pondPos.r + 2.4, 32), new THREE.MeshStandardMaterial({ color: 0xd7ccc8, roughness: 0.95 }));
+    shore.rotation.x = -Math.PI / 2; shore.position.set(pondPos.x, 0.03, pondPos.z); shore.receiveShadow = true;
+    scene.add(shore);
+
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(pondPos.r, 32), new THREE.MeshPhongMaterial({ map: waterTex, shininess: 95, specular: 0xffffff }));
+    pond.rotation.x = -Math.PI / 2; pond.position.set(pondPos.x, 0.08, pondPos.z);
+    scene.add(pond);
+
+    // POND PICKUP 1: Brahmastra Arrow (BOWMAN ONLY)
+    const brahmaPickup = new THREE.Group();
+    const bShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 8), new THREE.MeshBasicMaterial({ color: 0xffd700 }));
+    const bRing = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.04, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffab00 }));
+    bRing.rotation.x = Math.PI / 2;
+    brahmaPickup.add(bShaft, bRing);
+    brahmaPickup.position.set(pondPos.x + pondPos.r + 3.0, 1.1, pondPos.z);
+    scene.add(brahmaPickup);
+    let brahmaPickupAvailable = true;
+
+    // POND PICKUP 2: Instant 5s Magical Grass (DEER ONLY)
+    const pondGrassPickup = new THREE.Group();
+    const mgMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+    for (let k = 0; k < 5; k++) {
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.1, 4), mgMat);
+      blade.position.set((k - 2) * 0.22, 0.55, (k % 2) * 0.2);
+      blade.rotation.z = (k - 2) * 0.15;
+      pondGrassPickup.add(blade);
+    }
+    const mgRing = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.04, 8, 24), mgMat);
+    mgRing.rotation.x = Math.PI / 2; mgRing.position.y = 0.1;
+    pondGrassPickup.add(mgRing);
+    pondGrassPickup.position.set(pondPos.x - pondPos.r - 3.0, 0.05, pondPos.z);
+    scene.add(pondGrassPickup);
+    let pondGrassAvailable = true;
+
+    const purpleOrbs = [], mapMagicGrasses = [], sabotageTotems = [];
+    const obstacles = [], stealthBushes = [], clouds = [], shootableMeshes = [];
+
+    const fireflyGeo = new THREE.BufferGeometry();
+    const ffVerts = new Float32Array(260 * 3);
+    for (let i = 0; i < 260; i++) {
+      ffVerts[i * 3] = (Math.random() - 0.5) * 260;
+      ffVerts[i * 3 + 1] = 0.8 + Math.random() * 6;
+      ffVerts[i * 3 + 2] = (Math.random() - 0.5) * 260;
+    }
+    fireflyGeo.setAttribute('position', new THREE.BufferAttribute(ffVerts, 3));
+    const fireflyMat = new THREE.PointsMaterial({ color: 0xccff00, size: 0.3, transparent: true, opacity: 0 });
+    scene.add(new THREE.Points(fireflyGeo, fireflyMat));
+
+    function buildWorldFromSeed(seed) {
+      const rng = createRng(seed);
+      obstacles.length = 0; stealthBushes.length = 0; shootableMeshes.length = 0;
+      obstacles.push({ x: pondPos.x, z: pondPos.z, r: pondPos.r + 1.2 });
+
+      const lilyMat = new THREE.MeshStandardMaterial({ color: 0x388e3c });
+      for (let i = 0; i < 14; i++) {
+        const a = rng() * Math.PI * 2, dist = 3 + rng() * (pondPos.r - 4.5);
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.05, 8), lilyMat);
+        pad.position.set(pondPos.x + Math.cos(a) * dist, 0.11, pondPos.z + Math.sin(a) * dist);
+        scene.add(pad);
+      }
+
+      const trunkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.9 });
+      const pineMat1 = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.85, flatShading: true });
+      const pineMat2 = new THREE.MeshStandardMaterial({ color: 0x388e3c, roughness: 0.85, flatShading: true });
+      const oakMat = new THREE.MeshStandardMaterial({ color: 0x558b2f, roughness: 0.85, flatShading: true });
+      const rockMat = new THREE.MeshStandardMaterial({ map: rockTex, roughness: 0.85, flatShading: true });
+      const bushMat = new THREE.MeshStandardMaterial({ color: 0x33691e, roughness: 0.9, flatShading: true });
+
+      // 95 Dense Stealth Bushes
+      for (let i = 0; i < 95; i++) {
+        const bx = (rng() - 0.5) * 265, bz = (rng() - 0.5) * 265;
+        if (Math.hypot(bx - pondPos.x, bz - pondPos.z) < pondPos.r + 5) continue;
+        const by = getGroundHeight(bx, bz);
+        const bush = new THREE.Group();
+        for (let b = 0; b < 3; b++) {
+          const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05 + rng() * 0.5, 0), bushMat);
+          puff.position.set((b - 1) * 0.8, 0.82, (rng() - 0.5) * 0.65);
+          puff.castShadow = true; bush.add(puff);
+        }
+        bush.position.set(bx, by, bz); scene.add(bush);
+        stealthBushes.push({ x: bx, z: bz, r: 2.0, mesh: bush });
+      }
+
+      // Glowing Forest Mushrooms & Fallen Logs
+      const mushMat = new THREE.MeshBasicMaterial({ color: 0x80deea });
+      for (let i = 0; i < 28; i++) {
+        const mx = (rng() - 0.5) * 240, mz = (rng() - 0.5) * 240;
+        if (Math.hypot(mx - pondPos.x, mz - pondPos.z) < pondPos.r + 4) continue;
+        const mush = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.2, 6), mushMat);
+        mush.position.set(mx, getGroundHeight(mx, mz) + 0.22, mz);
+        scene.add(mush);
+      }
+      for (let i = 0; i < 16; i++) {
+        const lx = (rng() - 0.5) * 240, lz = (rng() - 0.5) * 240;
+        if (Math.hypot(lx - pondPos.x, lz - pondPos.z) < pondPos.r + 8) continue;
+        const log = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 4.2, 6), trunkMat);
+        log.rotation.z = Math.PI / 2; log.rotation.y = rng() * Math.PI;
+        log.position.set(lx, getGroundHeight(lx, lz) + 0.25, lz);
+        log.castShadow = true; log.receiveShadow = true;
+        scene.add(log);
+      }
+
+      // 115 Trees & Boulders
+      for (let i = 0; i < 115; i++) {
+        const x = (rng() - 0.5) * 265, z = (rng() - 0.5) * 265;
+        if (Math.hypot(x - pondPos.x, z - pondPos.z) < pondPos.r + 9 || Math.hypot(x, z - 34) < 11) continue;
+        const y = getGroundHeight(x, z);
+
+        if (i % 3 === 0) {
+          const scale = 1.7 + rng() * 2.5;
+          const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(scale, 0), rockMat);
+          rock.position.set(x, y + scale * 0.45, z);
+          rock.rotation.set(rng(), rng(), 0);
+          rock.castShadow = true; rock.receiveShadow = true; scene.add(rock);
+          obstacles.push({ x, z, r: scale + 0.7 });
+          shootableMeshes.push(rock);
+        } else if (i % 2 === 0) {
+          const tree = new THREE.Group();
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.52, 3.2, 6), trunkMat); trunk.position.y = 1.6;
+          const t1 = new THREE.Mesh(new THREE.ConeGeometry(2.6, 4.4, 7), pineMat1); t1.position.y = 4.5; t1.castShadow = true;
+          const t2 = new THREE.Mesh(new THREE.ConeGeometry(1.9, 3.6, 7), pineMat2); t2.position.y = 6.7; t2.castShadow = true;
+          tree.add(trunk, t1, t2); tree.position.set(x, y, z); scene.add(tree);
+          obstacles.push({ x, z, r: 1.0 });
+          shootableMeshes.push(trunk);
+        } else {
+          const tree = new THREE.Group();
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 3.5, 6), trunkMat); trunk.position.y = 1.75;
+          const canopy1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.4, 1), oakMat); canopy1.position.set(0, 4.8, 0); canopy1.castShadow = true;
+          const canopy2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7, 1), pineMat2); canopy2.position.set(1.1, 4.3, 0.6); canopy2.castShadow = true;
+          tree.add(trunk, canopy1, canopy2); tree.position.set(x, y, z); scene.add(tree);
+          obstacles.push({ x, z, r: 1.0 });
+          shootableMeshes.push(trunk);
+        }
+      }
+
+      // 12 Purple Orbs (BOWMAN ONLY)
+      const orbGeo = new THREE.OctahedronGeometry(0.42, 0);
+      const orbMat = new THREE.MeshBasicMaterial({ color: 0xd500f9 });
+      for (let i = 0; i < 12; i++) {
+        const ox = (rng() - 0.5) * 250, oz = (rng() - 0.5) * 250;
+        if (Math.hypot(ox - pondPos.x, oz - pondPos.z) < pondPos.r + 5) continue;
+        const orb = new THREE.Mesh(orbGeo, orbMat);
+        orb.position.set(ox, getGroundHeight(ox, oz) + 1.1, oz);
+        scene.add(orb);
+        purpleOrbs.push({ mesh: orb, active: true });
+      }
+
+      // 8 Magical Grass Collectibles (DEER ONLY)
+      for (let i = 0; i < 8; i++) {
+        const gx = (rng() - 0.5) * 250, gz = (rng() - 0.5) * 250;
+        if (Math.hypot(gx - pondPos.x, gz - pondPos.z) < pondPos.r + 5) continue;
+        const gGroup = new THREE.Group();
+        for (let k = 0; k < 4; k++) {
+          const b = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.0, 4), new THREE.MeshBasicMaterial({ color: 0x00e676 }));
+          b.position.set((k - 1.5) * 0.2, 0.5, (k % 2) * 0.18);
+          gGroup.add(b);
+        }
+        gGroup.position.set(gx, getGroundHeight(gx, gz) + 0.05, gz);
+        scene.add(gGroup);
+        mapMagicGrasses.push({ mesh: gGroup, active: true });
+      }
+
+      // 4 Sabotage Red Totems (DEER ACTIVE OBJECTIVE)
+      for (let i = 0; i < 4; i++) {
+        const tx = (rng() - 0.5) * 220, tz = (rng() - 0.5) * 220;
+        if (Math.hypot(tx - pondPos.x, tz - pondPos.z) < pondPos.r + 8) continue;
+        const tGroup = new THREE.Group();
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.6, 6), new THREE.MeshBasicMaterial({ color: 0x263238 }));
+        pillar.position.y = 0.8;
+        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 0), new THREE.MeshBasicMaterial({ color: 0xff1744 }));
+        crystal.position.y = 1.9;
+        tGroup.add(pillar, crystal);
+        tGroup.position.set(tx, getGroundHeight(tx, tz), tz);
+        scene.add(tGroup);
+        sabotageTotems.push({ mesh: tGroup, active: true });
+      }
+
+      const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      for (let i = 0; i < 18; i++) {
+        const cloud = new THREE.Group();
+        for (let p = 0; p < 3; p++) {
+          const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(3.2 + rng() * 2.2, 0), cloudMat);
+          puff.position.set(p * 2.8, rng() * 0.8, (rng() - 0.5) * 1.5);
+          cloud.add(puff);
+        }
+        cloud.position.set((rng() - 0.5) * 280, 44 + rng() * 14, (rng() - 0.5) * 280);
+        scene.add(cloud); clouds.push(cloud);
+      }
+    }
+
+    // --- 5. UPGRADED 3D BOWS, CUSTOM ARROWHEADS, RAYCAST LASER & TACTICAL RANGER OUTFIT ---
+    function createArrowheadMesh(type) {
+      const g = new THREE.Group();
+      if (type === 'agni') {
+        const core = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.14, 5), new THREE.MeshBasicMaterial({ color: 0xff6d00 }));
+        core.rotation.x = -Math.PI / 2;
+        const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.042, 0), new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.85 }));
+        flame.position.z = 0.04;
+        g.add(core, flame);
+      } else if (type === 'indra') {
+        const mid = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.16, 4), new THREE.MeshBasicMaterial({ color: 0x00e5ff }));
+        mid.rotation.x = -Math.PI / 2;
+        const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.015, 0.12), new THREE.MeshBasicMaterial({ color: 0xb388ff }));
+        wingL.position.set(-0.035, 0, 0.03); wingL.rotation.y = 0.35;
+        const wingR = wingL.clone(); wingR.position.x = 0.035; wingR.rotation.y = -0.35;
+        g.add(mid, wingL, wingR);
+      } else if (type === 'ice') {
+        const shard = new THREE.Mesh(new THREE.OctahedronGeometry(0.046, 0), new THREE.MeshPhongMaterial({ color: 0x80deea, transparent: true, opacity: 0.85, shininess: 120 }));
+        shard.scale.set(0.7, 0.7, 1.9);
+        g.add(shard);
+      } else if (type === 'frost') {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.012, 0.11), new THREE.MeshBasicMaterial({ color: 0x18ffff }));
+        const cross = blade.clone(); cross.rotation.z = Math.PI / 2;
+        g.add(blade, cross);
+      } else if (type === 'brahmastra') {
+        const spear = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.18, 6), new THREE.MeshBasicMaterial({ color: 0xffd700 }));
+        spear.rotation.x = -Math.PI / 2;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.009, 6, 16), new THREE.MeshBasicMaterial({ color: 0xffab00 }));
+        g.add(spear, ring);
+      } else if (type === 'asteroid') {
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.068, 0), new THREE.MeshBasicMaterial({ color: 0xff1744 }));
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.012, 6, 18), new THREE.MeshBasicMaterial({ color: 0xffab40 }));
+        g.add(rock, halo);
+      } else {
+        const std = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.09, 4), new THREE.MeshPhongMaterial({ color: 0xcfd8dc, shininess: 90 }));
+        std.rotation.x = -Math.PI / 2;
+        g.add(std);
+      }
+      return g;
+    }
+
+    function buildDetailedBow() {
+      const bow = new THREE.Group();
+
+      // Shared Animated Arrow, String & Equip Ring
+      const stringGeo = new THREE.BufferGeometry();
+      stringGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0.56, 0.18, 0, 0, 0.18, 0, -0.56, 0.18]), 3));
+      const stringMat = new THREE.LineBasicMaterial({ color: 0x333333 });
+      const bowString = new THREE.Line(stringGeo, stringMat);
+      bow.add(bowString);
+
+      const arrowGroup = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.85, 6), new THREE.MeshLambertMaterial({ color: 0xd7ccc8 }));
+      shaft.rotation.x = Math.PI / 2;
+      const headHolder = new THREE.Group();
+      headHolder.position.z = -0.45;
+      headHolder.add(createArrowheadMesh('standard'));
+      const fletchMat = new THREE.MeshLambertMaterial({ color: 0xe53935 });
+      const fletch1 = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.004, 0.11), fletchMat); fletch1.position.z = 0.35;
+      const fletch2 = fletch1.clone(); fletch2.rotation.z = Math.PI / 2;
+      arrowGroup.add(shaft, headHolder, fletch1, fletch2);
+      arrowGroup.position.set(0.025, 0.02, -0.24);
+      bow.add(arrowGroup);
+
+      const equipRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.14, 0.012, 6, 20),
+        new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0 })
+      );
+      equipRing.position.set(0.025, 0.02, -0.68);
+      bow.add(equipRing);
+
+      // --- 1. RECURVE BOW (Wood, Leather Grip & Gold Inlays) ---
+      const recurveModel = new THREE.Group();
+      const rWood = new THREE.MeshStandardMaterial({ color: 0x6d3f1f, roughness: 0.55 });
+      const rDark = new THREE.MeshStandardMaterial({ color: 0x261a14, roughness: 0.65 });
+      const rLeather = new THREE.MeshStandardMaterial({ color: 0x3b261b, roughness: 0.85 });
+      const rGold = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.75, roughness: 0.3 });
+
+      const rRiser = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.36, 0.064), rWood);
+      const rGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.16, 10), rLeather);
+      for (let i = -2; i <= 2; i++) {
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.033, 0.005, 6, 12), rDark);
+        band.rotation.x = Math.PI / 2; band.position.y = i * 0.03;
+        recurveModel.add(band);
+      }
+      const rLimbU = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.38, 0.026), rWood);
+      rLimbU.position.set(0, 0.32, 0.055); rLimbU.rotation.x = -0.32;
+      const rLimbL = rLimbU.clone(); rLimbL.position.y = -0.32; rLimbL.rotation.x = 0.32;
+
+      const rTrimU = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.32, 0.016), rDark);
+      rTrimU.position.set(0, 0.32, 0.072); rTrimU.rotation.x = -0.32;
+      const rTrimL = rTrimU.clone(); rTrimL.position.y = -0.32; rTrimL.rotation.x = 0.32;
+
+      const rInlayU = new THREE.Mesh(new THREE.OctahedronGeometry(0.035, 0), rGold);
+      rInlayU.scale.set(0.7, 1.8, 0.35); rInlayU.position.set(0, 0.21, 0.038); rInlayU.rotation.x = -0.25;
+      const rInlayL = rInlayU.clone(); rInlayL.position.y = -0.21; rInlayL.rotation.x = 0.25;
+
+      const rTipU = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.16, 0.018), rDark);
+      rTipU.position.set(0, 0.52, 0.14); rTipU.rotation.x = -0.68;
+      const rTipL = rTipU.clone(); rTipL.position.y = -0.52; rTipL.rotation.x = 0.68;
+
+      const rNockU = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), rDark); rNockU.position.set(0, 0.565, 0.185);
+      const rNockL = rNockU.clone(); rNockL.position.y = -0.565;
+      recurveModel.add(rRiser, rGrip, rLimbU, rLimbL, rTrimU, rTrimL, rInlayU, rInlayL, rTipU, rTipL, rNockU, rNockL);
+      bow.add(recurveModel);
+
+      // --- 2. ROYAL BOW (Gold, Ivory, Ruby Gems & Swaying Red Tassels) ---
+      const royalModel = new THREE.Group();
+      const gGold = new THREE.MeshStandardMaterial({ color: 0xf5c542, metalness: 0.85, roughness: 0.22 });
+      const gIvory = new THREE.MeshStandardMaterial({ color: 0xf3eee1, roughness: 0.35 });
+      const gVelvet = new THREE.MeshStandardMaterial({ color: 0x7b0816, roughness: 0.9 });
+      const gRuby = new THREE.MeshPhongMaterial({ color: 0xd50000, emissive: 0x550000, shininess: 120 });
+
+      const gRiser = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.34, 0.068), gGold);
+      const gGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.16, 10), gVelvet);
+      const gRingT = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 6, 14), gGold); gRingT.rotation.x = Math.PI / 2; gRingT.position.y = 0.085;
+      const gRingB = gRingT.clone(); gRingB.position.y = -0.085;
+
+      const gLimbU = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.4, 0.032), gIvory);
+      gLimbU.position.set(0, 0.33, 0.06); gLimbU.rotation.x = -0.35;
+      const gLimbL = gLimbU.clone(); gLimbL.position.y = -0.33; gLimbL.rotation.x = 0.35;
+
+      const gEdgeU = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.42, 0.016), gGold);
+      gEdgeU.position.set(0, 0.33, 0.042); gEdgeU.rotation.x = -0.35;
+      const gEdgeL = gEdgeU.clone(); gEdgeL.position.y = -0.33; gEdgeL.rotation.x = 0.35;
+
+      const spikeGeo = new THREE.ConeGeometry(0.022, 0.11, 4);
+      const spU = new THREE.Mesh(spikeGeo, gGold); spU.position.set(0, 0.24, 0.0); spU.rotation.x = -1.1;
+      const spL = spU.clone(); spL.position.y = -0.24; spL.rotation.x = 1.1;
+
+      const gemGeo = new THREE.OctahedronGeometry(0.028, 0);
+      const gemU = new THREE.Mesh(gemGeo, gRuby); gemU.position.set(0, 0.22, 0.048);
+      const gemL = gemU.clone(); gemL.position.y = -0.22;
+      const gemTipU = new THREE.Mesh(new THREE.OctahedronGeometry(0.018, 0), gRuby); gemTipU.position.set(0, 0.51, 0.13);
+      const gemTipL = gemTipU.clone(); gemTipL.position.y = -0.51;
+
+      const gTipU = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.2, 5), gGold);
+      gTipU.position.set(0, 0.54, 0.16); gTipU.rotation.x = 0.85;
+      const gTipL = gTipU.clone(); gTipL.position.y = -0.54; gTipL.rotation.x = Math.PI - 0.85;
+
+      function makeTassel() {
+        const tg = new THREE.Group();
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), gGold); bead.position.y = -0.04;
+        const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.11, 8), gVelvet); skirt.position.y = -0.11;
+        tg.add(bead, skirt);
+        return tg;
+      }
+      const tasselU = makeTassel(); tasselU.position.set(0, 0.58, 0.21);
+      const tasselL = makeTassel(); tasselL.position.set(0, -0.58, 0.21);
+
+      royalModel.add(gRiser, gGrip, gRingT, gRingB, gLimbU, gLimbL, gEdgeU, gEdgeL, spU, spL, gemU, gemL, gemTipU, gemTipL, gTipU, gTipL, tasselU, tasselL);
+      royalModel.visible = false;
+      bow.add(royalModel);
+
+      // --- 3. HIGH-TECH BOW (Silver Skeletal Frame, Cyan Cores, Pulleys & Scope) ---
+      const techModel = new THREE.Group();
+      const tMetal = new THREE.MeshStandardMaterial({ color: 0x2f3a46, metalness: 0.85, roughness: 0.28 });
+      const tSilver = new THREE.MeshStandardMaterial({ color: 0xb0bec5, metalness: 0.9, roughness: 0.2 });
+      const tGlow = new THREE.MeshBasicMaterial({ color: 0x00b0ff });
+
+      const tRiser = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.36, 0.068), tMetal);
+      const tGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.03, 0.15, 8), tMetal);
+
+      const tLimbU = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.42, 0.04), tSilver);
+      tLimbU.position.set(0, 0.34, 0.045); tLimbU.rotation.x = -0.26;
+      const tLimbL = tLimbU.clone(); tLimbL.position.y = -0.34; tLimbL.rotation.x = 0.26;
+
+      const tStripU = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.34, 0.014), tGlow);
+      tStripU.position.set(0, 0.34, 0.066); tStripU.rotation.x = -0.26;
+      const tStripL = tStripU.clone(); tStripL.position.y = -0.34; tStripL.rotation.x = 0.26;
+
+      const coreGeo = new THREE.TorusGeometry(0.034, 0.008, 8, 16);
+      const coreU = new THREE.Mesh(coreGeo, tGlow); coreU.position.set(0, 0.18, 0.02); coreU.rotation.y = Math.PI / 2;
+      const coreL = coreU.clone(); coreL.position.y = -0.18;
+
+      const camGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.026, 12);
+      const camU = new THREE.Mesh(camGeo, tSilver); camU.rotation.z = Math.PI / 2; camU.position.set(0, 0.54, 0.15);
+      const camGlowU = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.007, 6, 14), tGlow); camGlowU.rotation.y = Math.PI / 2; camGlowU.position.set(0, 0.54, 0.15);
+      const camL = camU.clone(); camL.position.y = -0.54;
+      const camGlowL = camGlowU.clone(); camGlowL.position.y = -0.54;
+
+      const scopeTube = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.14, 12), tMetal);
+      scopeTube.rotation.x = Math.PI / 2; scopeTube.position.set(-0.04, 0.11, -0.02);
+      const scopeLens = new THREE.Mesh(new THREE.TorusGeometry(0.023, 0.004, 6, 16), tGlow);
+      scopeLens.position.set(-0.04, 0.11, -0.09);
+
+      techModel.add(tRiser, tGrip, tLimbU, tLimbL, tStripU, tStripL, coreU, coreL, camU, camGlowU, camL, camGlowL, scopeTube, scopeLens);
+      techModel.visible = false;
+      bow.add(techModel);
+
+      bow.position.set(0.36, -0.26, -0.58);
+      bow.rotation.set(0.05, -0.08, 0.32);
+
+      return {
+        group: bow,
+        stringGeo,
+        stringMat,
+        arrow: arrowGroup,
+        headHolder,
+        equipRing,
+        models: [recurveModel, royalModel, techModel],
+        tassels: [tasselU, tasselL]
+      };
+    }
+    const playerBow = buildDetailedBow();
+    camera.add(playerBow.group);
+
+    // World-Space Raycast Laser Line & Target Dot
+    const laserGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const laserLine = new THREE.Line(laserGeo, new THREE.LineBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.8 }));
+    laserLine.visible = false;
+    scene.add(laserLine);
+    const laserDot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), new THREE.MeshBasicMaterial({ color: 0x00e5ff }));
+    laserDot.visible = false;
+    scene.add(laserDot);
+
+    // Modern Low-Poly Tactical Ranger Outfit for Bowman
+    function createArcherAvatar() {
+      const g = new THREE.Group();
+      const armorMat = new THREE.MeshStandardMaterial({ color: 0x1b262c, roughness: 0.5 });
+      const emeraldMat = new THREE.MeshStandardMaterial({ color: 0x1f5f47, roughness: 0.65 });
+      const glowMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.05, 0.44), armorMat); torso.position.y = 1.32; torso.castShadow = true;
+      const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.58, 0.48), emeraldMat); chestPlate.position.y = 1.44;
+      const pL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.48), armorMat); pL.position.set(-0.48, 1.72, 0); pL.rotation.z = 0.25;
+      const pR = pL.clone(); pR.position.x = 0.48; pR.rotation.z = -0.25;
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.06, 0.5), glowMat); trim.position.y = 1.46;
+
+      const cape = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.35, 0.08), emeraldMat); cape.position.set(0, 1.12, -0.28); cape.rotation.x = 0.14;
+      const quiver = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.8, 6), armorMat); quiver.position.set(0.24, 1.5, -0.34); quiver.rotation.z = -0.32;
+      const qGlow = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 5), new THREE.MeshBasicMaterial({ color: 0xffd700 })); qGlow.position.set(0.32, 1.9, -0.34);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), armorMat); head.position.y = 2.08;
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.1, 0.44), glowMat); visor.position.set(0, 2.1, 0.02);
+      const hood = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.52, 6), emeraldMat); hood.position.set(0, 2.38, -0.04); hood.rotation.x = -0.15;
+
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.82, 0.27), armorMat); legL.position.set(-0.2, 0.41, 0);
+      const legR = legL.clone(); legR.position.x = 0.2;
+      const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.34), emeraldMat); bootL.position.set(-0.2, 0.11, 0.04);
+      const bootR = bootL.clone(); bootR.position.x = 0.2;
+
+      g.add(torso, chestPlate, pL, pR, trim, cape, quiver, qGlow, head, visor, hood, legL, legR, bootL, bootR);
+      g.visible = false;
+      scene.add(g);
+      return g;
+    }
+    const archerAvatar = createArcherAvatar();
+
+    // --- 6. DEER MODEL (With Ice Cube Freeze + Standing Dark Bow Revenge + Clones) ---
+    const deerList = [];
+    const whiteMat = new THREE.MeshLambertMaterial({ color: 0xf5f5f5 });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x263238 });
+
+    function createDeer(isImposter, hasAntlers, x, z, isClone = false) {
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xb57c4a, roughness: 0.85, transparent: true, opacity: 1 });
+      const bellyMat = new THREE.MeshStandardMaterial({ color: 0xd7b38c, roughness: 0.9, transparent: true, opacity: 1 });
+      const antMat = new THREE.MeshStandardMaterial({ color: 0xefebe9, transparent: true, opacity: 1 });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x263238 });
+
+      const group = new THREE.Group();
+      const uprightPivot = new THREE.Group();
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.72, 1.72), bodyMat); body.position.y = 1.12; body.castShadow = true;
+      const belly = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.15, 1.55), bellyMat); belly.position.y = 0.74;
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.22), whiteMat); tail.position.set(0, 1.36, -0.9); tail.rotation.x = 0.3;
+
+      const neckPivot = new THREE.Group(); neckPivot.position.set(0, 1.34, 0.68);
+      const neck = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.55, 0.42), bodyMat); neck.position.set(0, 0.24, 0.08); neck.rotation.x = 0.2;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.42, 0.52), bodyMat); head.position.set(0, 0.55, 0.22);
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.32), bellyMat); snout.position.set(0, 0.48, 0.54);
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.08), darkMat); nose.position.set(0, 0.53, 0.7);
+      const eyeGeo = new THREE.BoxGeometry(0.06, 0.08, 0.08);
+      const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(-0.22, 0.58, 0.32);
+      const eyeR = eyeL.clone(); eyeR.position.x = 0.22;
+      const earGeo = new THREE.BoxGeometry(0.14, 0.26, 0.08);
+      const earL = new THREE.Mesh(earGeo, bodyMat); earL.position.set(-0.24, 0.78, 0.05); earL.rotation.z = 0.35;
+      const earR = earL.clone(); earR.position.x = 0.24; earR.rotation.z = -0.35;
+      neckPivot.add(neck, head, snout, nose, eyeL, eyeR, earL, earR);
+
+      if (hasAntlers) {
+        const antL = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.48, 5), antMat); antL.position.set(-0.14, 0.92, 0.12); antL.rotation.z = 0.25;
+        const antR = antL.clone(); antR.position.x = 0.14; antR.rotation.z = -0.25;
+        neckPivot.add(antL, antR);
+      }
+
+      const legs = [];
+      const legGeo = new THREE.BoxGeometry(0.16, 0.76, 0.16);
+      const hoofGeo = new THREE.BoxGeometry(0.17, 0.12, 0.17);
+      [[-0.27, 0.58], [0.27, 0.58], [-0.27, -0.58], [0.27, -0.58]].forEach(([lx, lz]) => {
+        const legPivot = new THREE.Group(); legPivot.position.set(lx, 0.82, lz);
+        const legMesh = new THREE.Mesh(legGeo, bodyMat); legMesh.position.y = -0.38;
+        const hoof = new THREE.Mesh(hoofGeo, darkMat); hoof.position.y = -0.78;
+        legPivot.add(legMesh, hoof); uprightPivot.add(legPivot); legs.push(legPivot);
+      });
+
+      const darkBow = new THREE.Group();
+      const dbArc = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.04, 6, 16, Math.PI), new THREE.MeshBasicMaterial({ color: 0xff1744 }));
+      dbArc.rotation.z = -Math.PI / 2;
+      const dbArrow = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 6), new THREE.MeshBasicMaterial({ color: 0xff5252 }));
+      dbArrow.rotation.x = Math.PI / 2;
+      darkBow.add(dbArc, dbArrow);
+      darkBow.position.set(0.45, 0.5, 0.75);
+      darkBow.rotation.x = Math.PI / 2;
+      darkBow.visible = false;
+      uprightPivot.add(darkBow);
+
+      uprightPivot.add(body, belly, tail, neckPivot);
+
+      const aura = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.95, 0.95, 2.2, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+      );
+      aura.position.y = 1.1; aura.visible = false;
+
+      const iceBlock = new THREE.Mesh(
+        new THREE.BoxGeometry(1.45, 1.9, 2.2),
+        new THREE.MeshPhongMaterial({ color: 0x80deea, transparent: true, opacity: 0.55, shininess: 100 })
+      );
+      iceBlock.position.y = 0.95; iceBlock.visible = false;
+
+      group.add(uprightPivot, aura, iceBlock);
+      group.position.set(x, getGroundHeight(x, z), z);
+      scene.add(group);
+
+      return {
+        mesh: group, uprightPivot, bodyMesh: body, neck: neckPivot, legs, aura, iceBlock, darkBow,
+        bodyMat, bellyMat, antMat, eyeMat, isImposter, isClone, cloneLife: isClone ? 10.0 : 0,
+        state: 'idle', timer: Math.random() * 4, angle: Math.random() * Math.PI * 2, speed: 3.4, walkPhase: Math.random() * 6,
+        targetPos: new THREE.Vector3(x, getGroundHeight(x, z), z), targetRot: 0, isGrazing: false, netSpeed: 0,
+        revealedTimer: 0, slowTimer: 0, freezeTimer: 0, burnTimer: 0, stunTimer: 0, invisTimer: 0, camoTimer: 0, emoteTimer: 0,
+        velY: 0, onGround: true, lastCheckPos: new THREE.Vector3(x, 0, z), stuckTimer: 0
+      };
+    }
+
+    function pickSafeFarSpawn(rng) {
+      const corners = [
+        { x: -105, z: -105 }, { x: 105, z: -105 },
+        { x: -105, z: 105 },  { x: 105, z: 105 }
+      ];
+      const c = corners[Math.floor(rng() * corners.length)];
+      let sx = c.x + (rng() - 0.5) * 35;
+      let sz = c.z + (rng() - 0.5) * 35;
+      if (Math.hypot(sx - pondPos.x, sz - pondPos.z) < 68) sx = -sx;
+      if (Math.hypot(sx, sz - 34) < 68) sz = -sz;
+      return { x: sx, z: sz };
+    }
+
+    function spawnHerd(seed) {
+      const rng = createRng(seed + 99);
+      const impIdx = Math.floor(rng() * 15);
+      for (let i = 0; i < 15; i++) {
+        let sx, sz;
+        if (i === impIdx) {
+          const p = pickSafeFarSpawn(rng); sx = p.x; sz = p.z;
+        } else {
+          sx = (rng() - 0.5) * 190; sz = (rng() - 0.5) * 190;
+          if (Math.hypot(sx - pondPos.x, sz - pondPos.z) < pondPos.r + 10) sx += 42;
+        }
+        deerList.push(createDeer(i === impIdx, i % 3 === 0 || i === impIdx, sx, sz, false));
+      }
+    }
+
+    function respawnInnocentDeer(deer) {
+      let rx = 0, rz = 0;
+      for (let tries = 0; tries < 25; tries++) {
+        rx = (Math.random() - 0.5) * 230; rz = (Math.random() - 0.5) * 230;
+        if (Math.hypot(rx - pondPos.x, rz - pondPos.z) > pondPos.r + 8 &&
+            Math.hypot(rx - camera.position.x, rz - camera.position.z) > 55 &&
+            !obstacles.some(o => Math.hypot(rx - o.x, rz - o.z) < o.r + 2)) break;
+      }
+      deer.mesh.position.set(rx, getGroundHeight(rx, rz), rz);
+      deer.targetPos.copy(deer.mesh.position);
+      deer.state = 'walk'; deer.timer = 3; deer.revealedTimer = 0; deer.slowTimer = 0; deer.freezeTimer = 0; deer.burnTimer = 0;
+    }
+
+    // --- 7. WALL-SLIDING COLLISION (STOPS REVENGE STUCK BUG!) ---
+    function moveWithWallSlide(pos, dx, dz, radius) {
+      let nx = pos.x + dx;
+      let nz = pos.z + dz;
+      nx = Math.max(-MAP_LIMIT + 2, Math.min(MAP_LIMIT - 2, nx));
+      nz = Math.max(-MAP_LIMIT + 2, Math.min(MAP_LIMIT - 2, nz));
+      let hit = false;
+      for (let i = 0; i < obstacles.length; i++) {
+        const o = obstacles[i];
+        const vx = nx - o.x, vz = nz - o.z;
+        const dist = Math.hypot(vx, vz);
+        const minDist = o.r + radius;
+        if (dist < minDist) {
+          hit = true;
+          const pushX = dist > 0.001 ? vx / dist : 1;
+          const pushZ = dist > 0.001 ? vz / dist : 0;
+          nx = o.x + pushX * (minDist + 0.05);
+          nz = o.z + pushZ * (minDist + 0.05);
+        }
+      }
+      pos.x = nx; pos.z = nz;
+      return hit;
+    }
+
+    // --- 8. LOADOUTS, ARROWS, CHEATS, ASTEROIDBLAST & GAME STATE ---
+    const BOWS = [
+      { name: 'Recurve',   drawRate: 1.3,  speedBase: 34, speedMult: 52, gravity: 15, zoom: 20, laser: false },
+      { name: 'Royal',     drawRate: 1.45, speedBase: 44, speedMult: 64, gravity: 11, zoom: 24, laser: false },
+      { name: 'High-Tech', drawRate: 1.65, speedBase: 56, speedMult: 78, gravity: 6,  zoom: 28, laser: true }
+    ];
+    let currentBow = 0;
+    const arrowStock = { standard: Infinity, agni: 3, indra: 3, ice: 5, frost: 5, brahmastra: 0, asteroid: 0 };
+    let currentArrowType = 'standard';
+    let equipAnimTimer = 0;
+
+    let cheatZeroCount = 0, cheatFourCount = 0, lastCheatKeyTime = 0;
+    let unlimitedBrahma = false, infiniteCloneCharge = false;
+
+    let asteroidSelecting = false;
+    const asteroidRing = new THREE.Mesh(
+      new THREE.RingGeometry(18, 20.5, 48),
+      new THREE.MeshBasicMaterial({ color: 0xff1744, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    asteroidRing.rotation.x = -Math.PI / 2; asteroidRing.visible = false;
+    scene.add(asteroidRing);
+    const activeMeteors = [], fireZones = [];
+    let meteorShowerTimer = 0, meteorSpawnTick = 0, meteorTargetCenter = new THREE.Vector3();
+
+    let orbsCollected = 0, brahmaRefillsUsed = 0;
+    let storedInvisCharges = 0;
+    let stealthCharge = 0;
+
+    const cooldowns = { q: 0, f: 0 };
+    let eagleVisionTimer = 0, isCrouching = false;
+
+    let gameMode = 'solo_archer';
+    let myRole = 'archer';
+    let peer = null, conn = null, netTimer = 0;
+    let gameStarted = false, isLocked = false, gameOver = false;
+    let yaw = 0, pitch = 0, timeLeft = 600, strikes = 0, stamina = 100, reloadTimer = 0;
+    let isDrawing = false, drawPower = 0, walkBob = 0;
+    let playerVelY = 0, playerOnGround = true;
+    let deerGrazing = false, heartbeatTimer = 0, rustleTimer = 0, eatParticleTimer = 0;
+    let fogEventTimer = 0, nextFogIn = 150, brahmaStormTimer = 0;
+    let revengeMode = false, archerHp = 2, aiShootCooldown = 2.5;
+    let slowMoFactor = 1.0, finaleTimer = 0, pendingEndData = null, finaleMode = '';
+
+    const aiArcher = {
+      pos: new THREE.Vector3(0, 0, 34), yaw: Math.PI, state: 'patrol', timer: 3, targetAngle: Math.PI,
+      suspicion: 0, shootTimer: 2.0
+    };
+
+    const keys = {}, flyingArrows = [], shockwaves = [], footprints = [], particles = [];
+    const raycaster = new THREE.Raycaster();
+
+    // --- 9. MOBILE TOUCH JOYSTICK & BUTTONS ---
+    const isAutoTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+    let touchEnabled = isAutoTouch;
+    const touchLayer = document.getElementById('touch-layer');
+    const touchButtons = document.getElementById('touch-buttons');
+    const bottomBar = document.getElementById('bottom-bar');
+    const touchToggleBtn = document.getElementById('touch-toggle');
+
+    let joyId = null, lookId = null, lastLookX = 0, lastLookY = 0;
+    const joyVec = { x: 0, y: 0 };
+    let touchSprint = false;
+
+    function applyTouchVisibility() {
+      touchToggleBtn.textContent = touchEnabled ? 'Touch UI: ON' : 'Touch UI: OFF';
+      if (gameStarted && !gameOver) {
+        touchLayer.style.display = touchEnabled ? 'block' : 'none';
+        bottomBar.style.display = touchEnabled ? 'none' : 'flex';
+      }
+    }
+    applyTouchVisibility();
+
+    touchToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation(); touchEnabled = !touchEnabled; applyTouchVisibility(); updateControlsUI();
+    });
+
+    const joyZone = document.getElementById('joy-zone');
+    const joyKnob = document.getElementById('joy-knob');
+    const maxJoyR = 44;
+    function updateJoystick(cx0, cy0) {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+      let dx = cx0 - cx, dy = cy0 - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxJoyR) { dx = (dx / dist) * maxJoyR; dy = (dy / dist) * maxJoyR; }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyVec.x = dx / maxJoyR; joyVec.y = dy / maxJoyR;
+    }
+    joyZone.addEventListener('touchstart', (e) => { e.preventDefault(); if (joyId !== null) return; const t = e.changedTouches[0]; joyId = t.identifier; updateJoystick(t.clientX, t.clientY); }, { passive: false });
+    joyZone.addEventListener('touchmove', (e) => { e.preventDefault(); for (let i = 0; i < e.changedTouches.length; i++) if (e.changedTouches[i].identifier === joyId) updateJoystick(e.changedTouches[i].clientX, e.changedTouches[i].clientY); }, { passive: false });
+    function resetJoystick(e) { for (let i = 0; i < e.changedTouches.length; i++) if (e.changedTouches[i].identifier === joyId) { joyId = null; joyVec.x = 0; joyVec.y = 0; joyKnob.style.transform = 'translate(0px, 0px)'; } }
+    joyZone.addEventListener('touchend', resetJoystick); joyZone.addEventListener('touchcancel', resetJoystick);
+
+    const lookZone = document.getElementById('look-zone');
+    lookZone.addEventListener('touchstart', (e) => { e.preventDefault(); if (lookId !== null) return; const t = e.changedTouches[0]; lookId = t.identifier; lastLookX = t.clientX; lastLookY = t.clientY; }, { passive: false });
+    lookZone.addEventListener('touchmove', (e) => {
+      e.preventDefault(); if (gameOver) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === lookId) {
+          const dx = t.clientX - lastLookX, dy = t.clientY - lastLookY;
+          lastLookX = t.clientX; lastLookY = t.clientY;
+          if (myRole === 'archer') {
+            yaw -= dx * 0.0045; pitch = Math.max(-1.2, Math.min(1.25, pitch - dy * 0.0045));
+            camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = pitch;
+          } else {
+            yaw -= dx * 0.0055; pitch = Math.max(-0.35, Math.min(0.95, pitch + dy * 0.0055));
+          }
+        }
+      }
+    }, { passive: false });
+    function endLook(e) { for (let i = 0; i < e.changedTouches.length; i++) if (e.changedTouches[i].identifier === lookId) lookId = null; }
+    lookZone.addEventListener('touchend', endLook); lookZone.addEventListener('touchcancel', endLook);
+
+    function buildTouchButtons() {
+      touchButtons.innerHTML = '';
+      if (myRole === 'archer') {
+        touchButtons.innerHTML = `
+          <div class="t-row">
+            <div class="t-btn pill" id="tb-bow">BOW<br>Recurve</div>
+            <div class="t-btn pill" id="tb-arrow">ARROW<br>Std (∞)</div>
+            <div class="t-btn pill" id="tb-crouch">CROUCH<br>OFF</div>
+          </div>
+          <div class="t-row">
+            <div class="t-btn" id="tb-q">VISION<br>READY</div>
+            <div class="t-btn jump" id="tb-jump">JUMP</div>
+            <div class="t-btn" id="tb-sprint">SPRINT</div>
+          </div>
+          <div class="t-row">
+            <div class="t-btn big" id="tb-shoot">HOLD<br>SHOOT</div>
+          </div>
+        `;
+        document.getElementById('tb-bow').addEventListener('touchstart', (e) => { e.preventDefault(); selectBow((currentBow + 1) % BOWS.length); });
+        document.getElementById('tb-arrow').addEventListener('touchstart', (e) => { e.preventDefault(); cycleArrowType(); });
+        document.getElementById('tb-crouch').addEventListener('touchstart', (e) => { e.preventDefault(); isCrouching = !isCrouching; updateControlsUI(); });
+        document.getElementById('tb-q').addEventListener('touchstart', (e) => { e.preventDefault(); castSpellQ(); });
+        document.getElementById('tb-jump').addEventListener('touchstart', (e) => { e.preventDefault(); if (asteroidSelecting) confirmAsteroidTarget(); else triggerJump(); });
+
+        const spBtn = document.getElementById('tb-sprint');
+        spBtn.addEventListener('touchstart', (e) => { e.preventDefault(); touchSprint = true; spBtn.classList.add('pressed'); });
+        spBtn.addEventListener('touchend', () => { touchSprint = false; spBtn.classList.remove('pressed'); });
+
+        const shBtn = document.getElementById('tb-shoot');
+        shBtn.addEventListener('touchstart', (e) => { e.preventDefault(); if (asteroidSelecting) { confirmAsteroidTarget(); return; } shBtn.classList.add('pressed'); startDraw(); });
+        shBtn.addEventListener('touchend', (e) => { e.preventDefault(); shBtn.classList.remove('pressed'); releaseDraw(); });
+      } else {
+        touchButtons.innerHTML = `
+          <div class="t-row">
+            <div class="t-btn clone" id="tb-clone">CLONE<br>0%</div>
+            <div class="t-btn pill" id="tb-invis">INVIS<br>(0)</div>
+            <div class="t-btn pill" id="tb-emote">SHAKE</div>
+            <div class="t-btn" id="tb-q">PANIC</div>
+            <div class="t-btn" id="tb-f">CAMO</div>
+          </div>
+          <div class="t-row">
+            <div class="t-btn pill" id="tb-graze">EAT<br>OFF</div>
+            <div class="t-btn jump" id="tb-jump">JUMP</div>
+            <div class="t-btn" id="tb-sprint">SPRINT</div>
+            <div class="t-btn big" id="tb-shoot" style="display:none;">DARK<br>BOW</div>
+          </div>
+        `;
+        document.getElementById('tb-clone').addEventListener('touchstart', (e) => { e.preventDefault(); spawnFiveClones(); });
+        document.getElementById('tb-invis').addEventListener('touchstart', (e) => { e.preventDefault(); activateStoredInvis(); });
+        document.getElementById('tb-emote').addEventListener('touchstart', (e) => { e.preventDefault(); triggerEmote(); });
+        document.getElementById('tb-q').addEventListener('touchstart', (e) => { e.preventDefault(); castSpellQ(); });
+        document.getElementById('tb-f').addEventListener('touchstart', (e) => { e.preventDefault(); castSpellF(); });
+        document.getElementById('tb-graze').addEventListener('touchstart', (e) => { e.preventDefault(); toggleDeerGraze(); });
+        document.getElementById('tb-jump').addEventListener('touchstart', (e) => { e.preventDefault(); triggerJump(); });
+
+        const spBtn = document.getElementById('tb-sprint');
+        spBtn.addEventListener('touchstart', (e) => { e.preventDefault(); touchSprint = true; spBtn.classList.add('pressed'); });
+        spBtn.addEventListener('touchend', () => { touchSprint = false; spBtn.classList.remove('pressed'); });
+
+        const shBtn = document.getElementById('tb-shoot');
+        shBtn.addEventListener('touchstart', (e) => { e.preventDefault(); shBtn.classList.add('pressed'); startDraw(); });
+        shBtn.addEventListener('touchend', (e) => { e.preventDefault(); shBtn.classList.remove('pressed'); releaseDraw(); });
+      }
+    }
+
+    function getArrowDisplay(t) {
+      if (t === 'standard') return 'Std (∞)';
+      if (t === 'agni') return `Agni (${arrowStock.agni})`;
+      if (t === 'indra') return `Indra (${arrowStock.indra})`;
+      if (t === 'ice') return `Ice (${arrowStock.ice})`;
+      if (t === 'frost') return `Frost (${arrowStock.frost})`;
+      if (t === 'brahmastra') return unlimitedBrahma ? 'BRAHMA (∞)' : `BRAHMA (${arrowStock.brahmastra})`;
+      if (t === 'asteroid') return `ASTEROID (${arrowStock.asteroid})`;
+      return t;
+    }
+
+    function updateControlsUI() {
+      if (myRole === 'archer') {
+        const b = BOWS[currentBow];
+        const aLabel = getArrowDisplay(currentArrowType);
+        document.getElementById('stats-text').innerHTML = `Strikes: <span id="strikes">${strikes}</span>/7 | Orbs: ${orbsCollected}/5 (${2 - brahmaRefillsUsed} left)${revengeMode ? ' | HP: ' + archerHp : ''}`;
+        document.getElementById('stealth-wrap').style.display = 'none';
+        document.getElementById('stealth-label').style.display = 'none';
+        const slotCls = currentArrowType === 'asteroid' ? 'mythic' : (currentArrowType === 'brahmastra' || currentArrowType === 'agni' || currentArrowType === 'indra' ? 'special' : 'active');
+        bottomBar.innerHTML = `
+          <div class="slot active"><b>[1-3] ${b.name}</b><span>Bow</span></div>
+          <div class="slot ${slotCls}"><b>[R] ${aLabel}</b><span>Arrow</span></div>
+          <div class="slot"><b>[Q] Vision 15s</b><span>${cooldowns.q > 0 ? Math.ceil(cooldowns.q) + 's' : 'READY'}</span></div>
+          <div class="slot"><b>[Space] Jump</b><span>Leap</span></div>
+          <div class="slot"><b>[C] Crouch</b><span>${isCrouching ? 'ON' : 'OFF'}</span></div>
+        `;
+        const tbBow = document.getElementById('tb-bow');
+        if (tbBow) {
+          tbBow.innerHTML = `BOW<br>${b.name}`;
+          document.getElementById('tb-arrow').innerHTML = `ARROW<br>${aLabel}`;
+          document.getElementById('tb-crouch').innerHTML = `CROUCH<br>${isCrouching ? 'ON' : 'OFF'}`;
+          document.getElementById('tb-q').innerHTML = `VISION<br>${cooldowns.q > 0 ? Math.ceil(cooldowns.q) + 's' : 'READY'}`;
+        }
+      } else {
+        document.getElementById('stats-text').textContent = `Bowman Strikes: ${strikes}/7 | Invis: ${storedInvisCharges} | ${revengeMode ? 'REVENGE!' : 'Hide & Sabotage'}`;
+        document.getElementById('stealth-wrap').style.display = 'block';
+        document.getElementById('stealth-label').style.display = 'block';
+        const pct = Math.floor(stealthCharge);
+        document.getElementById('stealth-bar').style.width = pct + '%';
+        document.getElementById('stealth-label').textContent = infiniteCloneCharge ? 'CLONE CHARGE: ∞ READY [V]' : `STEALTH CLONE CHARGE: ${pct}%`;
+        bottomBar.innerHTML = `
+          <div class="slot ${deerGrazing ? 'active' : ''}"><b>[E] Eat Grass</b><span>${deerGrazing ? 'GRAZING' : 'Blend'}</span></div>
+          <div class="slot ${stealthCharge >= 100 ? 'special' : ''}"><b>[V] 5-Clones</b><span>${infiniteCloneCharge ? '∞ READY' : pct + '%'}</span></div>
+          <div class="slot"><b>[X] Emote</b><span>Shake</span></div>
+          <div class="slot"><b>[Q] Panic</b><span>${cooldowns.q > 0 ? Math.ceil(cooldowns.q) + 's' : 'READY'}</span></div>
+          <div class="slot"><b>[F] Camo</b><span>${cooldowns.f > 0 ? Math.ceil(cooldowns.f) + 's' : 'READY'}</span></div>
+          <div class="slot ${storedInvisCharges > 0 ? 'special' : ''}"><b>[G] Invis 10s</b><span>(${storedInvisCharges})</span></div>
+        `;
+        const tbClone = document.getElementById('tb-clone');
+        if (tbClone) {
+          tbClone.innerHTML = infiniteCloneCharge ? 'CLONE<br>∞' : `CLONE<br>${pct}%`;
+          document.getElementById('tb-invis').innerHTML = `INVIS<br>(${storedInvisCharges})`;
+          document.getElementById('tb-graze').innerHTML = `EAT<br>${deerGrazing ? 'ON' : 'OFF'}`;
+          document.getElementById('tb-q').innerHTML = `PANIC<br>${cooldowns.q > 0 ? Math.ceil(cooldowns.q) + 's' : 'READY'}`;
+          document.getElementById('tb-f').innerHTML = `CAMO<br>${cooldowns.f > 0 ? Math.ceil(cooldowns.f) + 's' : 'READY'}`;
+          const shBtn = document.getElementById('tb-shoot');
+          if (shBtn) shBtn.style.display = revengeMode ? 'flex' : 'none';
+        }
+      }
+    }
+
+    const overlay = document.getElementById('overlay');
+    const statusMsg = document.getElementById('status-msg');
+    const resumeHint = document.getElementById('resume-hint');
+
+    function startMatch(mode, role, seed) {
+      gameMode = mode; myRole = role;
+      buildWorldFromSeed(seed);
+      spawnHerd(seed);
+
+      const isBowman = (myRole === 'archer');
+      brahmaPickup.visible = isBowman;
+      purpleOrbs.forEach(o => o.mesh.visible = isBowman);
+      pondGrassPickup.visible = !isBowman;
+      mapMagicGrasses.forEach(g => g.mesh.visible = !isBowman);
+      sabotageTotems.forEach(t => t.mesh.visible = !isBowman);
+
+      if (isBowman) {
+        document.getElementById('role-badge').textContent = 'ROLE: BOWMAN';
+        camera.position.set(0, getGroundHeight(0, 34) + 2.2, 34);
+        playerBow.group.visible = true;
+        archerAvatar.visible = false;
+      } else {
+        document.getElementById('role-badge').textContent = 'ROLE: IMPOSTER DEER';
+        document.getElementById('role-badge').style.background = '#e65100';
+        document.getElementById('crosshair').style.display = 'none';
+        document.getElementById('dot').style.display = 'none';
+        playerBow.group.visible = false;
+        archerAvatar.visible = (gameMode === 'guest' || gameMode === 'solo_deer');
+        aiArcher.pos.set(0, getGroundHeight(0, 34), 34);
+        archerAvatar.position.copy(aiArcher.pos);
+      }
+
+      gameStarted = true;
+      overlay.style.display = 'none';
+      buildTouchButtons();
+      applyTouchVisibility();
+      updateControlsUI();
+
+      if (!touchEnabled) {
+        try {
+          const res = document.body.requestPointerLock();
+          if (res && typeof res.catch === 'function') {
+            res.catch(() => { resumeHint.style.display = 'flex'; });
+          }
+        } catch (e) {
+          resumeHint.style.display = 'flex';
+        }
+        setTimeout(() => {
+          if (gameStarted && !gameOver && !isLocked && !touchEnabled) {
+            resumeHint.style.display = 'flex';
+          }
+        }, 180);
+      }
+    }
+
+    // --- 10. LOBBY & PEERJS MULTIPLAYER (STUN + FREE TURN + RACE FIX) ---
+    const peerConfig = {
+      debug: 1,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+          { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+          { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+        ],
+        sdpSemantics: 'unified-plan'
+      }
+    };
+
+    document.getElementById('btn-host').addEventListener('click', () => {
+      const code = String(Math.floor(1000 + Math.random() * 9000));
+      statusMsg.textContent = 'Creating room...';
+      if (peer) peer.destroy();
+      peer = new Peer('deerhunt-' + code, peerConfig);
+
+      peer.on('open', () => {
+        statusMsg.innerHTML = `Room Code: <span style="font-size:21px; color:#fff; background:#2e7d32; padding:2px 10px; border-radius:6px;">${code}</span> — Waiting for Imposter Deer...`;
+      });
+
+      peer.on('connection', (c) => {
+        conn = c;
+        setupConnectionHandlers();
+        statusMsg.textContent = 'Player joining... connecting!';
+        const seed = Math.floor(Math.random() * 999999);
+        const startHost = () => {
+          conn.send({ t: 'init', seed });
+          startMatch('host', 'archer', seed);
+        };
+        if (conn.open) startHost();
+        else conn.on('open', startHost);
+
+        if (conn.peerConnection) {
+          conn.peerConnection.oniceconnectionstatechange = () => {
+            statusMsg.textContent = 'ICE: ' + conn.peerConnection.iceConnectionState;
+          };
+        }
+      });
+
+      peer.on('error', (err) => { statusMsg.textContent = 'Connection error: ' + err.type; });
+    });
+
+    document.getElementById('btn-join').addEventListener('click', () => {
+      const code = document.getElementById('join-code').value.trim();
+      if (code.length !== 4) { statusMsg.textContent = 'Enter 4-digit Room Code first.'; return; }
+      statusMsg.textContent = 'Connecting to ' + code + '...';
+      if (peer) peer.destroy();
+      peer = new Peer(undefined, peerConfig);
+
+      peer.on('open', () => {
+        conn = peer.connect('deerhunt-' + code, { reliable: true });
+        setupConnectionHandlers();
+        conn.on('open', () => { statusMsg.textContent = 'Connected! Waiting for map...'; });
+        if (conn.peerConnection) {
+          conn.peerConnection.oniceconnectionstatechange = () => {
+            statusMsg.textContent = 'ICE: ' + conn.peerConnection.iceConnectionState;
+          };
+        }
+      });
+
+      peer.on('error', (err) => { statusMsg.textContent = 'Room error: ' + err.type; });
+    });
+
+    document.getElementById('btn-solo-archer').addEventListener('click', () => {
+      startMatch('solo_archer', 'archer', Math.floor(Math.random() * 999999));
+    });
+    document.getElementById('btn-solo-deer').addEventListener('click', () => {
+      startMatch('solo_deer', 'deer', Math.floor(Math.random() * 999999));
+    });
+
+    function setupConnectionHandlers() {
+      conn.on('data', (data) => {
+        if (!data || typeof data !== 'object') return;
+        if (data.t === 'init' && !gameStarted) {
+          startMatch('guest', 'deer', data.seed);
+        } else if (data.t === 'imp' && gameMode === 'host') {
+          const imp = deerList.find(d => d.isImposter);
+          if (imp && Number.isFinite(data.x) && Number.isFinite(data.y) && Number.isFinite(data.z)) {
+            imp.targetPos.set(data.x, data.y, data.z);
+            if (Number.isFinite(data.rotY)) imp.targetRot = data.rotY;
+            imp.isGrazing = !!data.isGrazing;
+            imp.netSpeed = Number.isFinite(data.speed) ? data.speed : 0;
+            imp.invisTimer = Number.isFinite(data.invis) ? data.invis : 0;
+            imp.camoTimer = Number.isFinite(data.camo) ? data.camo : 0;
+            imp.emoteTimer = Number.isFinite(data.emote) ? data.emote : 0;
+          }
+        } else if (data.t === 'spell_panic' && gameMode === 'host') {
+          triggerHerdPanic(new THREE.Vector3(data.x, 0, data.z));
+        } else if (data.t === 'spawn_clones' && gameMode === 'host') {
+          createClonesAt(data.x, data.z);
+        } else if (data.t === 'sabotage' && gameMode === 'host') {
+          fogEventTimer = 25; eagleVisionTimer = 0;
+          showToast('FOREST SABOTAGED! DENSE MIST & VISION DISABLED!');
+        } else if (data.t === 'state' && gameMode === 'guest') {
+          if (Number.isFinite(data.timeLeft)) timeLeft = data.timeLeft;
+          if (Number.isFinite(data.strikes)) strikes = data.strikes;
+          fogEventTimer = data.fogTimer || 0;
+          brahmaStormTimer = data.stormTimer || 0;
+          if (data.revenge && !revengeMode) activateRevengeMode();
+
+          if (Number.isFinite(data.ax)) archerAvatar.position.set(data.ax, (data.ay || 2.2) - 2.2, data.az);
+          if (Number.isFinite(data.ayaw)) archerAvatar.rotation.y = data.ayaw + Math.PI;
+
+          if (Array.isArray(data.deer)) {
+            data.deer.forEach((sd, idx) => {
+              const d = deerList[idx]; if (!d) return;
+              d.slowTimer = sd.slow || 0; d.freezeTimer = sd.frz || 0; d.burnTimer = sd.brn || 0;
+              if (!d.isImposter && Number.isFinite(sd.x)) {
+                d.targetPos.set(sd.x, sd.y, sd.z);
+                d.targetRot = sd.rotY || 0;
+                d.isGrazing = !!sd.graze;
+                d.netSpeed = sd.spd || 0;
+              }
+            });
+          }
+        } else if (data.t === 'shot') {
+          spawnVisualArrow(new THREE.Vector3(data.x, data.y, data.z), new THREE.Vector3(data.vx, data.vy, data.vz), data.atype, data.fromDeer);
+        } else if (data.t === 'revenge_start' && gameMode === 'guest') {
+          if (!revengeMode) activateRevengeMode();
+        } else if (data.t === 'strike' && gameMode === 'guest') {
+          playSound('strike');
+          showToast(`BOWMAN HIT INNOCENT DEER! (${data.strikes}/7)`);
+        } else if (data.t === 'finale') {
+          triggerCinematicFinale(data.archerWon, data.title, data.desc);
+        }
+      });
+    }
+
+    // --- 11. CONTROLS, CUSTOM ARROW SWITCH, CHEATS & ABILITIES ---
+    document.addEventListener('pointerlockchange', () => {
+      isLocked = document.pointerLockElement === document.body;
+      resumeHint.style.display = (gameStarted && !gameOver && !isLocked && !touchEnabled) ? 'flex' : 'none';
+    });
+    resumeHint.addEventListener('click', () => {
+      try { document.body.requestPointerLock(); } catch (e) {}
+      isLocked = true;
+      resumeHint.style.display = 'none';
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!isLocked || gameOver) return;
+      if (myRole === 'archer') {
+        yaw -= e.movementX * 0.0022;
+        pitch = Math.max(-1.2, Math.min(1.25, pitch - e.movementY * 0.0022));
+        camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = pitch;
+      } else {
+        yaw -= e.movementX * 0.003;
+        pitch = Math.max(-0.35, Math.min(0.95, pitch + e.movementY * 0.003));
+      }
+    });
+
+    function canAct() { return gameStarted && !gameOver && finaleTimer <= 0 && (isLocked || touchEnabled); }
+
+    function selectBow(idx) {
+      currentBow = idx;
+      playerBow.models.forEach((m, i) => { m.visible = (i === idx); });
+      const strColors = [0x333333, 0xf5c542, 0x00e5ff];
+      playerBow.stringMat.color.setHex(strColors[idx]);
+      showToast(`BOW: ${BOWS[idx].name.toUpperCase()}`);
+      updateControlsUI();
+    }
+
+    function swapArrowheadVisual(type, isMythicSummon = false) {
+      while (playerBow.headHolder.children.length > 0) {
+        playerBow.headHolder.remove(playerBow.headHolder.children[0]);
+      }
+      playerBow.headHolder.add(createArrowheadMesh(type));
+
+      const colorMap = {
+        agni: 0xff6d00, indra: 0x00e5ff, ice: 0x80deea, frost: 0x18ffff,
+        brahmastra: 0xffd700, asteroid: 0xff1744, standard: 0xffffff
+      };
+      const col = colorMap[type] || 0xffffff;
+      playerBow.equipRing.material.color.setHex(col);
+      equipAnimTimer = isMythicSummon ? 1.1 : 0.45;
+
+      if (type === 'agni') { playSound('fire'); flashScreen('rgba(255, 100, 0, 0.22)', 110); }
+      else if (type === 'indra') { playSound('electric'); flashScreen('rgba(0, 229, 255, 0.22)', 90); }
+      else if (type === 'ice' || type === 'frost') { playSound('ice'); flashScreen('rgba(128, 222, 234, 0.2)', 100); }
+      else if (type === 'asteroid') {
+        playSound('meteor');
+        flashScreen('rgba(255, 60, 0, 0.45)', 220);
+        const bowWorldPos = new THREE.Vector3();
+        playerBow.headHolder.getWorldPosition(bowWorldPos);
+        spawnBurstParticles(bowWorldPos, 0xff6d00, 24);
+        spawnBurstParticles(bowWorldPos, 0xffd700, 14);
+      }
+    }
+
+    function cycleArrowType() {
+      const order = ['standard', 'agni', 'indra', 'ice', 'frost', 'brahmastra', 'asteroid'];
+      for (let step = 1; step <= order.length; step++) {
+        const next = order[(order.indexOf(currentArrowType) + step) % order.length];
+        if (arrowStock[next] > 0 || (next === 'brahmastra' && unlimitedBrahma)) {
+          currentArrowType = next;
+          swapArrowheadVisual(next, false);
+          showToast(`ARROW: ${next.toUpperCase()}`);
+          updateControlsUI();
+          break;
+        }
+      }
+    }
+
+    function toggleDeerGraze() {
+      if (myRole !== 'deer' || !gameStarted || gameOver) return;
+      deerGrazing = !deerGrazing;
+      if (deerGrazing) { playSound('eat'); showToast('GRAZING GRASS (BLEND IN)'); }
+      updateControlsUI();
+    }
+
+    function triggerJump() {
+      if (!canAct()) return;
+      if (myRole === 'archer' && playerOnGround) {
+        playerVelY = 8.2; playerOnGround = false; playSound('jump');
+      } else if (myRole === 'deer') {
+        const myDeer = deerList.find(d => d.isImposter);
+        if (myDeer && myDeer.onGround && myDeer.freezeTimer <= 0 && myDeer.stunTimer <= 0) {
+          myDeer.velY = 8.8; myDeer.onGround = false; deerGrazing = false; playSound('jump');
+        }
+      }
+    }
+
+    function triggerEmote() {
+      if (myRole !== 'deer' || !canAct()) return;
+      const myDeer = deerList.find(d => d.isImposter);
+      if (myDeer) { myDeer.emoteTimer = 2.0; showToast('HEAD-SHAKE EMOTE'); }
+    }
+
+    function activateStoredInvis() {
+      if (myRole !== 'deer' || !canAct() || storedInvisCharges <= 0) return;
+      const myDeer = deerList.find(d => d.isImposter);
+      if (myDeer && myDeer.invisTimer <= 0) {
+        storedInvisCharges--;
+        myDeer.invisTimer = 10.0;
+        playSound('spell');
+        showToast('10s INVISIBILITY ACTIVATED!');
+        updateControlsUI();
+      }
+    }
+
+    function createClonesAt(cx, cz) {
+      spawnBurstParticles(new THREE.Vector3(cx, getGroundHeight(cx, cz) + 1.1, cz), 0xcfd8dc, 28);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + Math.random() * 0.4;
+        const clone = createDeer(false, true, cx + Math.cos(a) * 2.2, cz + Math.sin(a) * 2.2, true);
+        clone.state = 'sprint';
+        clone.angle = a;
+        clone.timer = 10;
+        deerList.push(clone);
+      }
+    }
+
+    function spawnFiveClones() {
+      if (myRole !== 'deer' || !canAct()) return;
+      if (!infiniteCloneCharge && stealthCharge < 100) {
+        showToast(`NEED 100% STEALTH CHARGE (${Math.floor(stealthCharge)}%)`);
+        return;
+      }
+      const myDeer = deerList.find(d => d.isImposter);
+      if (!myDeer) return;
+      if (!infiniteCloneCharge) stealthCharge = 0;
+      playSound('spell');
+      createClonesAt(myDeer.mesh.position.x, myDeer.mesh.position.z);
+      if (conn && conn.open) conn.send({ t: 'spawn_clones', x: myDeer.mesh.position.x, z: myDeer.mesh.position.z });
+      showToast('5 CLONE DEER SPAWNED! BLEND & ESCAPE!');
+      updateControlsUI();
+    }
+
+    function triggerHerdPanic(origin) {
+      playSound('spell');
+      deerList.forEach(d => {
+        if (!d.isImposter && d.mesh.position.distanceTo(origin) < 42) {
+          d.state = 'sprint'; d.timer = 5; d.angle = Math.random() * Math.PI * 2;
+        }
+      });
+    }
+
+    function castSpellQ() {
+      if (cooldowns.q > 0 || !canAct()) return;
+      if (myRole === 'archer') {
+        cooldowns.q = 35; eagleVisionTimer = 15.0;
+        playSound('spell'); showToast('EAGLE VISION ACTIVE (15 SECONDS)');
+      } else {
+        cooldowns.q = 30;
+        const myDeer = deerList.find(d => d.isImposter);
+        if (myDeer) {
+          triggerHerdPanic(myDeer.mesh.position);
+          if (conn && conn.open) conn.send({ t: 'spell_panic', x: myDeer.mesh.position.x, z: myDeer.mesh.position.z });
+          showToast('HERD PANIC! AI DEER SCATTERING!');
+        }
+      }
+      updateControlsUI();
+    }
+
+    function castSpellF() {
+      if (myRole !== 'deer' || cooldowns.f > 0 || !canAct()) return;
+      cooldowns.f = 25;
+      const myDeer = deerList.find(d => d.isImposter);
+      if (myDeer) { myDeer.camoTimer = 5.0; playSound('spell'); showToast('FOREST CAMOUFLAGE (5s)!'); }
+      updateControlsUI();
+    }
+
+    function activateRevengeMode() {
+      if (revengeMode) return;
+      revengeMode = true;
+      playSound('thunder');
+      const imp = deerList.find(d => d.isImposter);
+      if (imp) {
+        imp.darkBow.visible = true;
+        imp.eyeMat.color.setHex(0xff1744);
+        imp.antMat.color.setHex(0xff1744);
+      }
+      if (myRole === 'deer') {
+        document.getElementById('crosshair').style.display = 'block';
+        document.getElementById('crosshair').style.borderColor = '#ff1744';
+        document.getElementById('dot').style.display = 'block';
+        showToast('REVENGE MODE! DARK BOW READY — HUNT THE BOWMAN!');
+      } else {
+        showToast('WARNING! IMPOSTER STOOD UP WITH A DARK BOW — 1v1 DUEL!');
+      }
+      updateControlsUI();
+      if (gameMode === 'host' && conn && conn.open) conn.send({ t: 'revenge_start' });
+    }
+
+    function confirmAsteroidTarget() {
+      if (!asteroidSelecting) return;
+      asteroidSelecting = false;
+      asteroidRing.visible = false;
+      document.getElementById('asteroid-hint').style.display = 'none';
+      meteorTargetCenter.copy(asteroidRing.position);
+      meteorShowerTimer = 6.5;
+      meteorSpawnTick = 0;
+      playSound('thunder');
+      flashScreen('rgba(255, 110, 0, 0.5)', 250);
+      showToast('☄️ ASTEROID SHOWER INBOUND! ALL DUMMY DEER DOOMED!');
+    }
+
+    function startDraw() {
+      if (!canAct()) return;
+      if (asteroidSelecting) { confirmAsteroidTarget(); return; }
+      if (myRole === 'archer' && reloadTimer <= 0 && !isDrawing) {
+        isDrawing = true; playSound('draw');
+      } else if (myRole === 'deer' && revengeMode && reloadTimer <= 0 && !isDrawing) {
+        isDrawing = true; playSound('draw');
+      }
+    }
+
+    function releaseDraw() {
+      if (!isDrawing) return;
+      isDrawing = false;
+      const pwr = Math.max(0.3, drawPower);
+      drawPower = 0;
+      document.getElementById('crosshair').style.transform = 'translate(-50%, -50%) scale(1)';
+
+      if (myRole === 'archer') {
+        updateBowPull(0);
+        if (currentArrowType === 'asteroid' && pitch > 0.35) {
+          arrowStock.asteroid--;
+          currentArrowType = 'standard';
+          swapArrowheadVisual('standard', false);
+          updateControlsUI();
+          asteroidSelecting = true;
+          asteroidRing.visible = true;
+          document.getElementById('asteroid-hint').style.display = 'block';
+          playSound('meteor');
+          showToast('ASTEROIDBLAST LOCKED! CHOOSE STRIKE ZONE & PRESS SPACE!');
+          return;
+        }
+        shootArrow(pwr, false);
+      } else if (myRole === 'deer' && revengeMode) {
+        shootArrow(pwr, true);
+      }
+    }
+
+    function updateBowPull(power) {
+      const verts = playerBow.stringGeo.attributes.position.array;
+      verts[3] = 0.025 * power; verts[4] = 0.02 * power; verts[5] = 0.18 + power * 0.34;
+      playerBow.stringGeo.attributes.position.needsUpdate = true;
+      playerBow.arrow.position.z = -0.24 + power * 0.34;
+    }
+
+    function handleCheatKey(digit) {
+      const now = performance.now();
+      if (now - lastCheatKeyTime > 2000) { cheatZeroCount = 0; cheatFourCount = 0; }
+      lastCheatKeyTime = now;
+
+      if (digit === '0') {
+        cheatZeroCount++; cheatFourCount = 0;
+        if (cheatZeroCount >= 4) {
+          cheatZeroCount = 0;
+          playSound('cheat');
+          if (myRole === 'archer') {
+            unlimitedBrahma = true; arrowStock.brahmastra = 999; currentArrowType = 'brahmastra';
+            swapArrowheadVisual('brahmastra', true);
+            showToast('CHEAT 0000: UNLIMITED BRAHMASTRA ACTIVATED!');
+          } else {
+            infiniteCloneCharge = true; stealthCharge = 100;
+            showToast('CHEAT 0000: INFINITE 5-CLONE CHARGE ACTIVATED!');
+          }
+          updateControlsUI();
+        }
+      } else if (digit === '4') {
+        cheatFourCount++; cheatZeroCount = 0;
+        if (cheatFourCount >= 4) {
+          cheatFourCount = 0;
+          if (myRole === 'archer') {
+            arrowStock.asteroid++;
+            currentArrowType = 'asteroid';
+            swapArrowheadVisual('asteroid', true);
+            showToast('☄️ CHEAT 4444: ASTEROIDBLAST SUMMONED! AIM SKY & SHOOT!');
+            updateControlsUI();
+          }
+        }
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (!gameStarted || gameOver) return;
+      if (e.key === '0' || e.key === '4') handleCheatKey(e.key);
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (asteroidSelecting) confirmAsteroidTarget();
+        else triggerJump();
+      }
+      if (e.code === 'KeyQ') castSpellQ();
+      if (myRole === 'archer') {
+        if (e.code === 'Digit1') selectBow(0);
+        if (e.code === 'Digit2') selectBow(1);
+        if (e.code === 'Digit3') selectBow(2);
+        if (e.code === 'KeyR' || e.code === 'Tab') { e.preventDefault(); cycleArrowType(); }
+        if (e.code === 'KeyC') { isCrouching = !isCrouching; updateControlsUI(); }
+      } else {
+        if (e.code === 'KeyF') castSpellF();
+        if (e.code === 'KeyG') activateStoredInvis();
+        if (e.code === 'KeyV') spawnFiveClones();
+        if (e.code === 'KeyX') triggerEmote();
+        if (e.code === 'KeyE') toggleDeerGraze();
+      }
+    });
+    document.addEventListener('keyup', (e) => { keys[e.code] = false; });
+    document.addEventListener('mousedown', (e) => { if (e.button === 0 && !touchEnabled) startDraw(); });
+    document.addEventListener('mouseup', (e) => { if (e.button === 0 && !touchEnabled) releaseDraw(); });
+    document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    // --- 12. VFX, PROJECTILES & WIN EFFECTS ---
+    function spawnShockwave(pos, colorHex, maxScaleSpeed = 70) {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.5, 1.3, 32),
+        new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(pos.x, getGroundHeight(pos.x, pos.z) + 0.35, pos.z);
+      scene.add(ring);
+      shockwaves.push({ mesh: ring, scale: 1, life: 1.0, spd: maxScaleSpeed });
+    }
+
+    function spawnBurstParticles(pos, colorHex, count = 30) {
+      for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), new THREE.MeshBasicMaterial({ color: colorHex }));
+        p.position.copy(pos);
+        scene.add(p);
+        particles.push({
+          mesh: p,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 14, 3 + Math.random() * 10, (Math.random() - 0.5) * 14),
+          life: 1.5
+        });
+      }
+    }
+
+    function spawnVisualArrow(pos, vel, atype, fromDeer = false) {
+      const s = atype === 'agni' ? 'fire' : atype === 'indra' ? 'electric' : atype === 'brahmastra' ? 'thunder' : 'shoot';
+      playSound(s);
+      const col = fromDeer ? 0xff1744 :
+                  atype === 'agni' ? 0xff6d00 :
+                  atype === 'indra' ? 0x00e5ff :
+                  atype === 'brahmastra' ? 0xffd700 :
+                  atype === 'ice' ? 0x80deea :
+                  atype === 'frost' ? 0x18ffff :
+                  atype === 'asteroid' ? 0xff1744 :
+                  (currentBow === 1 ? 0xffca28 : (currentBow === 2 ? 0x00e5ff : 0xffe082));
+      const wrapper = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.4, 6), new THREE.MeshBasicMaterial({ color: col }));
+      shaft.rotation.x = Math.PI / 2;
+      const head = createArrowheadMesh(fromDeer ? 'standard' : atype);
+      head.scale.set(1.6, 1.6, 1.6); head.rotation.y = Math.PI; head.position.z = 0.72;
+      wrapper.add(shaft, head);
+      wrapper.position.copy(pos);
+      wrapper.lookAt(pos.clone().add(vel));
+      scene.add(wrapper);
+
+      const grav = fromDeer ? 9 : BOWS[currentBow].gravity;
+      flyingArrows.push({ mesh: wrapper, vel, atype, fromDeer, grav, stuck: false, life: 6 });
+    }
+
+    function shootArrow(power, fromDeer) {
+      reloadTimer = 0.85;
+      if (!fromDeer) {
+        const bow = BOWS[currentBow];
+        const atype = currentArrowType;
+        playerBow.arrow.visible = false;
+
+        if (atype !== 'standard' && !(atype === 'brahmastra' && unlimitedBrahma)) {
+          arrowStock[atype]--;
+          if (arrowStock[atype] <= 0) {
+            currentArrowType = 'standard';
+            swapArrowheadVisual('standard', false);
+          }
+          updateControlsUI();
+        }
+
+        const dir = new THREE.Vector3();
+        camera.getWorldDirection(dir);
+        const vel = dir.multiplyScalar(bow.speedBase + power * bow.speedMult);
+        spawnVisualArrow(camera.position.clone(), vel, atype, false);
+        if (conn && conn.open) conn.send({ t: 'shot', x: camera.position.x, y: camera.position.y, z: camera.position.z, vx: vel.x, vy: vel.y, vz: vel.z, atype, fromDeer: false });
+      } else {
+        const myDeer = deerList.find(d => d.isImposter); if (!myDeer) return;
+        const dir = new THREE.Vector3();
+        camera.getWorldDirection(dir);
+        const origin = myDeer.mesh.position.clone().add(new THREE.Vector3(0, 1.9, 0));
+        const vel = dir.multiplyScalar(42 + power * 58);
+        spawnVisualArrow(origin, vel, 'dark', true);
+        if (conn && conn.open) conn.send({ t: 'shot', x: origin.x, y: origin.y, z: origin.z, vx: vel.x, vy: vel.y, vz: vel.z, atype: 'dark', fromDeer: true });
+      }
+    }
+
+    function triggerCinematicFinale(archerWon, title, desc) {
+      if (finaleTimer > 0 || gameOver) return;
+      finaleTimer = 2.8;
+      slowMoFactor = 0.28;
+      finaleMode = archerWon ? 'archer' : 'deer';
+      pendingEndData = { title, desc, won: (myRole === 'archer' ? archerWon : !archerWon) };
+
+      const targetPos = archerWon
+        ? deerList.find(d => d.isImposter).mesh.position.clone()
+        : (myRole === 'archer' ? camera.position.clone() : archerAvatar.position.clone());
+
+      if (archerWon) {
+        playSound('win');
+        flashScreen('rgba(255, 220, 80, 0.55)', 250);
+        const beam = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.0, 2.0, 85, 20, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+        );
+        beam.position.set(targetPos.x, targetPos.y + 42, targetPos.z);
+        scene.add(beam);
+        for (let r = 0; r < 3; r++) {
+          const halo = new THREE.Mesh(new THREE.TorusGeometry(2.8 + r * 1.4, 0.14, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffeb3b }));
+          halo.rotation.x = Math.PI / 2;
+          halo.position.set(targetPos.x, targetPos.y + 2 + r * 3.5, targetPos.z);
+          scene.add(halo);
+        }
+        spawnShockwave(targetPos, 0xffd700, 90);
+        spawnBurstParticles(targetPos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffeb3b, 60);
+      } else {
+        playSound('thunder');
+        flashScreen('rgba(220, 10, 40, 0.6)', 300);
+        const bolt = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45, 2.2, 85, 8),
+          new THREE.MeshBasicMaterial({ color: 0xff1744, transparent: true, opacity: 0.85 })
+        );
+        bolt.position.set(targetPos.x, targetPos.y + 42, targetPos.z);
+        scene.add(bolt);
+        spawnShockwave(targetPos, 0xff1744, 90);
+        spawnBurstParticles(targetPos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xb71c1c, 60);
+      }
+
+      if (gameMode === 'host' && conn && conn.open) {
+        conn.send({ t: 'finale', archerWon, title, desc });
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.style.opacity = 1;
+      clearTimeout(t._tid);
+      t._tid = setTimeout(() => t.style.opacity = 0, 2600);
+    }
+
+    function finalizeGameOver(title, desc, won) {
+      if (gameOver) return;
+      gameOver = true;
+      playSound(won ? 'win' : 'strike');
+      if (document.exitPointerLock) { try { document.exitPointerLock(); } catch (e) {} }
+      resumeHint.style.display = 'none';
+      touchLayer.style.display = 'none';
+      document.getElementById('lobby-controls').style.display = 'none';
+      document.getElementById('btn-restart').style.display = 'inline-block';
+      document.getElementById('title').textContent = title;
+      document.getElementById('desc').innerHTML = desc;
+      overlay.style.display = 'flex';
+    }
+
+    function distToSegment(p, a, b) {
+      const ab = b.clone().sub(a);
+      const lenSq = ab.lengthSq();
+      if (lenSq === 0) return p.distanceTo(a);
+      const t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / lenSq));
+      return p.distanceTo(a.clone().addScaledVector(ab, t));
+    }
+
+    function getMoveInput(forward, right) {
+      const move = new THREE.Vector3();
+      if (isLocked || (!touchEnabled && gameStarted)) {
+        if (keys['KeyW']) move.add(forward); if (keys['KeyS']) move.sub(forward);
+        if (keys['KeyD']) move.add(right);   if (keys['KeyA']) move.sub(right);
+      }
+      if (touchEnabled && (Math.abs(joyVec.x) > 0.08 || Math.abs(joyVec.y) > 0.08)) {
+        move.addScaledVector(forward, -joyVec.y);
+        move.addScaledVector(right, joyVec.x);
+      }
+      return move;
+    }
+
+    // --- 13. MAIN GAME LOOP ---
+    const clock = new THREE.Clock();
+    let uiTick = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(clock.getDelta(), 0.1);
+      if (!gameStarted || gameOver) { renderer.render(scene, camera); return; }
+
+      if (finaleTimer > 0) {
+        finaleTimer -= rawDt;
+        const imp = deerList.find(d => d.isImposter);
+        if (imp) {
+          const ang = clock.elapsedTime * 1.1;
+          if (finaleMode === 'archer') {
+            camera.position.set(imp.mesh.position.x + Math.cos(ang) * 9, imp.mesh.position.y + 5.5, imp.mesh.position.z + Math.sin(ang) * 9);
+            camera.lookAt(imp.mesh.position.x, imp.mesh.position.y + 1.4, imp.mesh.position.z);
+          } else {
+            camera.position.set(imp.mesh.position.x + Math.cos(ang) * 6.5, imp.mesh.position.y + 1.2, imp.mesh.position.z + Math.sin(ang) * 6.5);
+            camera.lookAt(imp.mesh.position.x, imp.mesh.position.y + 2.2, imp.mesh.position.z);
+          }
+        }
+        if (finaleTimer <= 0 && pendingEndData) {
+          finalizeGameOver(pendingEndData.title, pendingEndData.desc, pendingEndData.won);
+          return;
+        }
+      }
+      const dt = rawDt * slowMoFactor;
+
+      if (cooldowns.q > 0) cooldowns.q = Math.max(0, cooldowns.q - dt);
+      if (cooldowns.f > 0) cooldowns.f = Math.max(0, cooldowns.f - dt);
+      if (eagleVisionTimer > 0) eagleVisionTimer = Math.max(0, eagleVisionTimer - dt);
+      if (brahmaStormTimer > 0) brahmaStormTimer = Math.max(0, brahmaStormTimer - dt);
+      if (reloadTimer > 0) {
+        reloadTimer -= dt;
+        if (reloadTimer <= 0 && myRole === 'archer') playerBow.arrow.visible = true;
+      }
+
+      if (equipAnimTimer > 0) {
+        equipAnimTimer -= rawDt;
+        playerBow.equipRing.rotation.z += 12 * rawDt;
+        const s = 1 + (1 - Math.max(0, equipAnimTimer)) * 1.2;
+        playerBow.equipRing.scale.set(s, s, 1);
+        playerBow.equipRing.material.opacity = Math.min(0.9, equipAnimTimer * 1.4);
+      } else {
+        playerBow.equipRing.material.opacity = 0;
+      }
+
+      document.getElementById('vision-vignette').style.boxShadow =
+        eagleVisionTimer > 0 ? 'inset 0 0 130px rgba(0, 180, 255, 0.55)' :
+        (revengeMode ? 'inset 0 0 95px rgba(220, 20, 20, 0.4)' : 'none');
+
+      if (gameMode !== 'guest' && finaleTimer <= 0) {
+        timeLeft -= dt;
+        if (timeLeft <= 60 && !revengeMode) activateRevengeMode();
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          triggerCinematicFinale(false, 'IMPOSTER DEER WINS!', '10 minutes expired — The Imposter Deer survived!');
+        }
+      }
+
+      const mins = String(Math.floor(timeLeft / 60)).padStart(2, '0');
+      const secs = String(Math.floor(timeLeft % 60)).padStart(2, '0');
+      document.getElementById('clock-text').textContent = `${mins}:${secs}`;
+
+      const elapsed = 600 - timeLeft;
+      let phaseName = 'BRIGHT DAY';
+      if (finaleMode === 'deer') {
+        skyColor.setHex(0x3a050b); sun.intensity = 0.45; sunDisc.material.color.setHex(0xff1744);
+      } else if (finaleMode === 'archer') {
+        skyColor.setHex(0x3d2e08); sun.intensity = 1.2; sunDisc.material.color.setHex(0xffd700);
+      } else if (brahmaStormTimer > 0 || meteorShowerTimer > 0) {
+        phaseName = meteorShowerTimer > 0 ? 'ASTEROID SHOWER' : 'BRAHMASTRA STORM';
+        skyColor.setHex(meteorShowerTimer > 0 ? 0x2b1108 : 0x161925);
+        sun.intensity = 0.38; starMat.opacity = 0.6;
+        if (Math.random() < 0.05) flashScreen(meteorShowerTimer > 0 ? 'rgba(255, 90, 0, 0.25)' : 'rgba(255, 215, 0, 0.25)', 85);
+      } else if (elapsed < 240) {
+        skyColor.setHex(0x88c9e8); sun.intensity = 1.1; sun.color.setHex(0xfff1d0); sunDisc.material.color.setHex(0xfff59d); fireflyMat.opacity = 0; starMat.opacity = 0;
+      } else if (elapsed < 480) {
+        phaseName = 'GOLDEN SUNSET';
+        skyColor.setHex(0xf4a261); sun.intensity = 0.85; sun.color.setHex(0xff9e5e); sunDisc.material.color.setHex(0xffab40); fireflyMat.opacity = 0.3; starMat.opacity = 0.2;
+      } else {
+        phaseName = revengeMode ? 'BLOOD MOON REVENGE' : 'TWILIGHT NIGHT';
+        skyColor.setHex(revengeMode ? 0x2b1218 : 0x121d2f);
+        sun.intensity = 0.48; sun.color.setHex(0x90caf9); sunDisc.material.color.setHex(revengeMode ? 0xff1744 : 0xe3f2fd);
+        fireflyMat.opacity = 0.9; starMat.opacity = 0.95;
+      }
+      scene.background.copy(skyColor); fog.color.copy(skyColor);
+
+      if (gameMode !== 'guest') {
+        if (fogEventTimer > 0) fogEventTimer -= dt;
+        else { nextFogIn -= dt; if (nextFogIn <= 0) { fogEventTimer = 45; nextFogIn = 240; } }
+      }
+      const targetFog = brahmaStormTimer > 0 ? 0.016 : (fogEventTimer > 0 ? 0.025 : 0.0058);
+      fog.density += (targetFog - fog.density) * 1.5 * dt;
+      document.getElementById('phase-label').textContent = fogEventTimer > 0 ? `${phaseName} • MIST` : phaseName;
+
+      waterTex.offset.x += 0.03 * dt; waterTex.offset.y += 0.02 * dt;
+      pollenPoints.rotation.y += 0.01 * dt;
+      brahmaPickup.rotation.y += 2 * dt;
+      pondGrassPickup.rotation.y -= 1.5 * dt;
+      purpleOrbs.forEach(o => { if (o.active) o.mesh.rotation.y += 2.2 * dt; });
+      mapMagicGrasses.forEach(g => { if (g.active) g.mesh.rotation.y += 1.4 * dt; });
+      sabotageTotems.forEach(t => { if (t.active) t.mesh.children[1].rotation.y += 2.5 * dt; });
+      clouds.forEach(c => { c.position.x += 1.6 * dt; if (c.position.x > 155) c.position.x = -155; });
+
+      // Update AsteroidBlast Sky Meteor Shower
+      if (meteorShowerTimer > 0) {
+        meteorShowerTimer -= dt;
+        meteorSpawnTick -= dt;
+        if (meteorSpawnTick <= 0) {
+          meteorSpawnTick = 0.38;
+          const ox = meteorTargetCenter.x + (Math.random() - 0.5) * 36;
+          const oz = meteorTargetCenter.z + (Math.random() - 0.5) * 36;
+          const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), new THREE.MeshBasicMaterial({ color: 0xff3d00 }));
+          m.position.set(ox + 18, 52, oz - 14);
+          scene.add(m);
+          activeMeteors.push({ mesh: m, tx: ox, ty: getGroundHeight(ox, oz), tz: oz, speed: 46 });
+        }
+      }
+      for (let i = activeMeteors.length - 1; i >= 0; i--) {
+        const m = activeMeteors[i];
+        const dir = new THREE.Vector3(m.tx - m.mesh.position.x, m.ty - m.mesh.position.y, m.tz - m.mesh.position.z);
+        if (dir.length() < 1.8) {
+          scene.remove(m.mesh); activeMeteors.splice(i, 1);
+          playSound('meteor');
+          spawnShockwave(new THREE.Vector3(m.tx, m.ty, m.tz), 0xff6d00, 55);
+          spawnBurstParticles(new THREE.Vector3(m.tx, m.ty + 0.8, m.tz), 0xffab00, 18);
+          for (let j = deerList.length - 1; j >= 0; j--) {
+            const d = deerList[j];
+            if (!d.isImposter && Math.hypot(d.mesh.position.x - m.tx, d.mesh.position.z - m.tz) < 12) {
+              spawnBurstParticles(d.mesh.position.clone().add(new THREE.Vector3(0, 1, 0)), 0xff5722, 12);
+              scene.remove(d.mesh); deerList.splice(j, 1);
+            }
+          }
+        } else {
+          dir.normalize();
+          m.mesh.position.addScaledVector(dir, m.speed * dt);
+          m.mesh.rotation.x += 6 * dt; m.mesh.rotation.y += 4 * dt;
+          if (Math.random() < 0.65) spawnBurstParticles(m.mesh.position, 0xffab40, 1);
+        }
+      }
+
+      // Update Fire Zones (Agni Astra 6s ground flames -> 10s burn trail)
+      for (let i = fireZones.length - 1; i >= 0; i--) {
+        const fz = fireZones[i];
+        fz.life -= dt;
+        if (Math.random() < 0.35) {
+          spawnBurstParticles(new THREE.Vector3(fz.pos.x + (Math.random() - 0.5) * 6, fz.pos.y + 0.3, fz.pos.z + (Math.random() - 0.5) * 6), 0xff6d00, 1);
+        }
+        deerList.forEach(d => {
+          if (d.mesh.position.distanceTo(fz.pos) < 5.5) d.burnTimer = 10.0;
+        });
+        if (fz.life <= 0) { scene.remove(fz.mesh); fireZones.splice(i, 1); }
+      }
+
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const s = shockwaves[i];
+        s.scale += (s.spd || 70) * dt; s.life -= dt * 0.9;
+        s.mesh.scale.set(s.scale, s.scale, 1); s.mesh.material.opacity = Math.max(0, s.life);
+        if (s.life <= 0) { scene.remove(s.mesh); shockwaves.splice(i, 1); }
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.vel.y -= 15 * dt; p.mesh.position.addScaledVector(p.vel, dt); p.life -= dt;
+        if (p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); }
+      }
+      for (let i = footprints.length - 1; i >= 0; i--) {
+        const fp = footprints[i];
+        fp.life -= dt; fp.mesh.visible = eagleVisionTimer > 0; fp.mesh.material.opacity = Math.min(0.85, fp.life / 4);
+        if (fp.life <= 0) { scene.remove(fp.mesh); footprints.splice(i, 1); }
+      }
+
+      // --- BOWMAN CONTROLS ---
+      if (myRole === 'archer') {
+        const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+        const move = getMoveInput(forward, right);
+        const isMoving = move.length() > 0.05;
+        const wantSprint = keys['ShiftLeft'] || keys['ShiftRight'] || touchSprint;
+        const isSprinting = wantSprint && stamina > 5 && isMoving && !isCrouching;
+        const moveSpeed = isCrouching ? 3.8 : (isSprinting ? 13.5 : 7.8);
+
+        stamina = isSprinting ? Math.max(0, stamina - 34 * dt) : Math.min(100, stamina + 22 * dt);
+        document.getElementById('stamina-bar').style.width = stamina + '%';
+
+        if (isMoving) {
+          if (move.length() > 1) move.normalize();
+          moveWithWallSlide(camera.position, move.x * moveSpeed * dt, move.z * moveSpeed * dt, 0.7);
+          walkBob += (isSprinting ? 14 : 9) * dt;
+          if (isSprinting) {
+            rustleTimer -= dt;
+            if (rustleTimer <= 0 && stealthBushes.some(b => Math.hypot(camera.position.x - b.x, camera.position.z - b.z) < b.r)) {
+              playSound('rustle'); rustleTimer = 0.35;
+            }
+          }
+        }
+
+        const eyeOffset = isCrouching ? 1.25 : 2.2;
+        const groundEyeY = getGroundHeight(camera.position.x, camera.position.z) + eyeOffset;
+        if (!playerOnGround) {
+          playerVelY -= 22 * dt;
+          camera.position.y += playerVelY * dt;
+          if (camera.position.y <= groundEyeY) { camera.position.y = groundEyeY; playerVelY = 0; playerOnGround = true; }
+        } else if (finaleTimer <= 0) {
+          const targetCamY = groundEyeY + Math.sin(walkBob) * (isMoving ? 0.05 : 0);
+          camera.position.y += (targetCamY - camera.position.y) * 12 * dt;
+        }
+
+        if (asteroidSelecting) {
+          const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+          const dist = 38;
+          const tx = Math.max(-MAP_LIMIT + 15, Math.min(MAP_LIMIT - 15, camera.position.x + dir.x * dist));
+          const tz = Math.max(-MAP_LIMIT + 15, Math.min(MAP_LIMIT - 15, camera.position.z + dir.z * dist));
+          asteroidRing.position.set(tx, getGroundHeight(tx, tz) + 0.5, tz);
+        }
+
+        if (brahmaPickupAvailable && Math.hypot(camera.position.x - brahmaPickup.position.x, camera.position.z - brahmaPickup.position.z) < 2.8) {
+          brahmaPickupAvailable = false; brahmaPickup.visible = false;
+          arrowStock.brahmastra++; currentArrowType = 'brahmastra';
+          swapArrowheadVisual('brahmastra', true);
+          playSound('pickup'); showToast('BRAHMASTRA ARROW ACQUIRED!');
+          updateControlsUI();
+        }
+
+        purpleOrbs.forEach(o => {
+          if (o.active && Math.hypot(camera.position.x - o.mesh.position.x, camera.position.z - o.mesh.position.z) < 2.6) {
+            o.active = false; o.mesh.visible = false; playSound('pickup');
+            if (brahmaRefillsUsed < 2) {
+              orbsCollected++;
+              if (orbsCollected >= 5) {
+                orbsCollected = 0; brahmaRefillsUsed++;
+                arrowStock.brahmastra++; currentArrowType = 'brahmastra';
+                swapArrowheadVisual('brahmastra', true);
+                showToast(`5 ORBS! BRAHMASTRA REFILLED (${brahmaRefillsUsed}/2)!`);
+              } else showToast(`PURPLE ORB COLLECTED (${orbsCollected}/5)`);
+            } else showToast('MAX BRAHMASTRA REFILLS REACHED!');
+            updateControlsUI();
+          }
+        });
+
+        // Functional High-Tech Bow Raycast Laser
+        const bow = BOWS[currentBow];
+        if (bow.laser && isDrawing && finaleTimer <= 0) {
+          const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+          raycaster.set(camera.position, dir);
+          raycaster.far = 90;
+          const targets = shootableMeshes.concat(deerList.map(d => d.bodyMesh));
+          const hits = raycaster.intersectObjects(targets, false);
+          const endPt = hits.length > 0 ? hits[0].point : camera.position.clone().addScaledVector(dir, 90);
+          const startPt = new THREE.Vector3(); playerBow.headHolder.getWorldPosition(startPt);
+          laserGeo.setFromPoints([startPt, endPt]);
+          laserLine.visible = true;
+          laserDot.position.copy(endPt);
+          laserDot.visible = true;
+          const hitDeer = hits.length > 0 && deerList.some(d => d.bodyMesh === hits[0].object);
+          laserDot.material.color.setHex(hitDeer ? ((Math.floor(clock.elapsedTime * 12) % 2) ? 0xff1744 : 0xffffff) : 0x00e5ff);
+        } else {
+          laserLine.visible = false; laserDot.visible = false;
+        }
+
+        if (isDrawing) {
+          drawPower = Math.min(1, drawPower + dt * bow.drawRate);
+          updateBowPull(drawPower);
+          document.getElementById('crosshair').style.transform = `translate(-50%, -50%) scale(${1 - drawPower * 0.55})`;
+        }
+        const aimLerp = isDrawing ? 1 : 0;
+        playerBow.group.position.x += ((0.36 - aimLerp * 0.14) - playerBow.group.position.x) * 10 * dt;
+        playerBow.group.position.y += ((-0.26 + aimLerp * 0.05) - playerBow.group.position.y) * 10 * dt;
+        playerBow.group.rotation.z += ((0.32 - aimLerp * 0.24) - playerBow.group.rotation.z) * 10 * dt;
+
+        // Royal Bow Swaying Red Tassels
+        if (currentBow === 1 && playerBow.tassels) {
+          const sway = Math.sin(clock.elapsedTime * (isMoving ? 8 : 2.5)) * (isMoving ? 0.28 : 0.08);
+          playerBow.tassels.forEach(t => { t.rotation.z = sway; });
+        }
+
+        camera.fov += ((isDrawing ? (70 - drawPower * bow.zoom) : 70) - camera.fov) * 8 * dt;
+        camera.updateProjectionMatrix();
+      }
+
+      // --- PLAYABLE IMPOSTER DEER CONTROLS ---
+      if (myRole === 'deer') {
+        const myDeer = deerList.find(d => d.isImposter);
+        if (myDeer) {
+          const disabled = myDeer.freezeTimer > 0 || myDeer.stunTimer > 0;
+          const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+          const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+          const move = disabled ? new THREE.Vector3() : getMoveInput(forward, right);
+          const isMoving = move.length() > 0.05;
+          const wantSprint = keys['ShiftLeft'] || keys['ShiftRight'] || touchSprint;
+          const isSprinting = wantSprint && stamina > 5 && isMoving;
+          const baseWalk = revengeMode ? 6.0 : 3.6;
+          const baseSprint = revengeMode ? 11.0 : 7.6;
+          const speed = (isSprinting ? baseSprint : baseWalk) * (myDeer.slowTimer > 0 ? 0.5 : 1);
+
+          stamina = isSprinting ? Math.max(0, stamina - 34 * dt) : Math.min(100, stamina + 20 * dt);
+          document.getElementById('stamina-bar').style.width = stamina + '%';
+
+          const distToBowman = myDeer.mesh.position.distanceTo(archerAvatar.position);
+          if (distToBowman <= 25 && !infiniteCloneCharge && stealthCharge < 100) {
+            stealthCharge = Math.min(100, stealthCharge + 14 * dt);
+          }
+
+          if (revengeMode) myDeer.mesh.rotation.y = yaw + Math.PI;
+
+          if (isMoving) {
+            deerGrazing = false;
+            if (move.length() > 1) move.normalize();
+            if (!revengeMode) myDeer.mesh.rotation.y = Math.atan2(move.x, move.z);
+            moveWithWallSlide(myDeer.mesh.position, move.x * speed * dt, move.z * speed * dt, 0.9);
+            myDeer.walkPhase += speed * 2.5 * dt;
+            const swing = Math.sin(myDeer.walkPhase) * 0.55;
+            myDeer.legs[0].rotation.x = swing; myDeer.legs[3].rotation.x = swing;
+            myDeer.legs[1].rotation.x = -swing; myDeer.legs[2].rotation.x = -swing;
+            myDeer.netSpeed = speed;
+          } else {
+            myDeer.legs.forEach(l => l.rotation.x *= 0.85);
+            myDeer.netSpeed = 0;
+          }
+
+          if (deerGrazing) {
+            eatParticleTimer -= dt;
+            if (eatParticleTimer <= 0) {
+              eatParticleTimer = 0.45;
+              spawnBurstParticles(myDeer.mesh.position.clone().add(new THREE.Vector3(Math.sin(myDeer.mesh.rotation.y) * 1.1, 0.3, Math.cos(myDeer.mesh.rotation.y) * 1.1)), 0x4caf50, 4);
+            }
+          }
+
+          const gy = getGroundHeight(myDeer.mesh.position.x, myDeer.mesh.position.z);
+          if (!myDeer.onGround) {
+            myDeer.velY -= 22 * dt; myDeer.mesh.position.y += myDeer.velY * dt;
+            if (myDeer.mesh.position.y <= gy) { myDeer.mesh.position.y = gy; myDeer.velY = 0; myDeer.onGround = true; }
+          } else myDeer.mesh.position.y = gy;
+
+          if (pondGrassAvailable && Math.hypot(myDeer.mesh.position.x - pondGrassPickup.position.x, myDeer.mesh.position.z - pondGrassPickup.position.z) < 3.6) {
+            pondGrassAvailable = false; pondGrassPickup.visible = false;
+            myDeer.invisTimer = 5.0; playSound('pickup');
+            showToast('POND MAGICAL GRASS! INVISIBLE FOR 5s!');
+          }
+
+          mapMagicGrasses.forEach(g => {
+            if (g.active && Math.hypot(myDeer.mesh.position.x - g.mesh.position.x, myDeer.mesh.position.z - g.mesh.position.z) < 3.4) {
+              g.active = false; g.mesh.visible = false;
+              storedInvisCharges++; playSound('pickup');
+              showToast(`MAGICAL GRASS COLLECTED! [G] FOR 10s INVIS (${storedInvisCharges})`);
+              updateControlsUI();
+            }
+          });
+
+          sabotageTotems.forEach(t => {
+            if (t.active && Math.hypot(myDeer.mesh.position.x - t.mesh.position.x, myDeer.mesh.position.z - t.mesh.position.z) < 3.0) {
+              t.active = false; t.mesh.visible = false;
+              fogEventTimer = 25; playSound('thunder');
+              if (conn && conn.open) conn.send({ t: 'sabotage' });
+              showToast('TOTEM SABOTAGED! DENSE MIST & VISION DISABLED (25s)!');
+            }
+          });
+
+          if (isDrawing && revengeMode) {
+            drawPower = Math.min(1, drawPower + dt * 1.4);
+            document.getElementById('crosshair').style.transform = `translate(-50%, -50%) scale(${1 - drawPower * 0.5})`;
+          }
+
+          if (finaleTimer <= 0) {
+            if (revengeMode) {
+              const shoulderRight = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(1.1);
+              const back = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)).multiplyScalar(4.2);
+              const camTarget = myDeer.mesh.position.clone().add(shoulderRight).add(back);
+              camTarget.y = myDeer.mesh.position.y + 2.4 + Math.sin(pitch) * 2.5;
+              camera.position.lerp(camTarget, 15 * dt);
+              camera.lookAt(myDeer.mesh.position.clone().add(new THREE.Vector3(-Math.sin(yaw) * 25, 2.0 - Math.sin(pitch) * 18, -Math.cos(yaw) * 25)));
+            } else {
+              const camDist = 6.2;
+              const cx = myDeer.mesh.position.x + Math.sin(yaw) * Math.cos(pitch) * camDist;
+              const cz = myDeer.mesh.position.z + Math.cos(yaw) * Math.cos(pitch) * camDist;
+              const cy = Math.max(getGroundHeight(cx, cz) + 0.7, myDeer.mesh.position.y + 1.5 + Math.sin(pitch) * camDist);
+              camera.position.set(cx, cy, cz);
+              camera.lookAt(myDeer.mesh.position.x, myDeer.mesh.position.y + 1.4, myDeer.mesh.position.z);
+            }
+          }
+        }
+      }
+
+      // --- SMART AI BOWMAN (Solo as Imposter Mode) ---
+      if (gameMode === 'solo_deer' && finaleTimer <= 0) {
+        const myDeer = deerList.find(d => d.isImposter);
+        aiArcher.timer -= dt; aiArcher.shootTimer -= dt;
+        if (myDeer) {
+          const toDeer = myDeer.mesh.position.clone().sub(aiArcher.pos);
+          const dist = toDeer.length();
+          const visible = myDeer.invisTimer <= 0 && (myDeer.camoTimer <= 0 || dist < 12);
+          if (revengeMode) {
+            aiArcher.targetAngle = Math.atan2(toDeer.x, toDeer.z);
+            const moveDir = dist < 18 ? -1 : 0.6;
+            moveWithWallSlide(aiArcher.pos, Math.sin(aiArcher.targetAngle) * 6.5 * moveDir * dt, Math.cos(aiArcher.targetAngle) * 6.5 * moveDir * dt, 0.8);
+            if (aiArcher.shootTimer <= 0 && dist < 55) {
+              aiArcher.shootTimer = 2.6;
+              spawnVisualArrow(aiArcher.pos.clone().add(new THREE.Vector3(0, 2.0, 0)), toDeer.clone().add(new THREE.Vector3(0, 1.4, 0)).normalize().multiplyScalar(48), 'standard', false);
+            }
+          } else {
+            if (visible && dist < 35 && (myDeer.netSpeed > 4.2 || !myDeer.onGround)) {
+              aiArcher.suspicion += dt * 1.4; aiArcher.targetAngle = Math.atan2(toDeer.x, toDeer.z);
+            } else aiArcher.suspicion = Math.max(0, aiArcher.suspicion - dt * 0.4);
+            if (aiArcher.suspicion > 1.2 && visible && aiArcher.shootTimer <= 0) {
+              aiArcher.shootTimer = 3.2;
+              spawnVisualArrow(aiArcher.pos.clone().add(new THREE.Vector3(0, 2.0, 0)), toDeer.clone().add(new THREE.Vector3(0, 1.1, 0)).normalize().multiplyScalar(45), 'standard', false);
+            } else {
+              if (aiArcher.timer <= 0) { aiArcher.timer = 3 + Math.random() * 4; aiArcher.targetAngle = Math.random() * Math.PI * 2; }
+              const hit = moveWithWallSlide(aiArcher.pos, Math.sin(aiArcher.targetAngle) * 5.2 * dt, Math.cos(aiArcher.targetAngle) * 5.2 * dt, 0.9);
+              if (hit) aiArcher.targetAngle += Math.PI * 0.6;
+            }
+          }
+          aiArcher.pos.y = getGroundHeight(aiArcher.pos.x, aiArcher.pos.z);
+          archerAvatar.position.copy(aiArcher.pos);
+          archerAvatar.rotation.y = aiArcher.targetAngle;
+        }
+      }
+
+      // --- HEARTBEAT ---
+      const impDeer = deerList.find(d => d.isImposter);
+      if (impDeer) {
+        const dist = impDeer.mesh.position.distanceTo(myRole === 'archer' ? camera.position : archerAvatar.position);
+        if (dist < 20) {
+          heartbeatTimer -= dt;
+          if (heartbeatTimer <= 0) { playSound('heartbeat'); heartbeatTimer = Math.max(0.28, (dist / 20) * 0.9); }
+        }
+      }
+
+      // --- UPDATE ALL DEER ---
+      const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir);
+
+      for (let i = deerList.length - 1; i >= 0; i--) {
+        const d = deerList[i];
+        if (d.revealedTimer > 0) d.revealedTimer -= dt;
+        if (d.slowTimer > 0) d.slowTimer -= dt;
+        if (d.invisTimer > 0) d.invisTimer -= dt;
+        if (d.camoTimer > 0) d.camoTimer -= dt;
+        if (d.emoteTimer > 0) d.emoteTimer -= dt;
+        if (d.stunTimer > 0) d.stunTimer -= dt;
+
+        if (d.burnTimer > 0) {
+          d.burnTimer -= dt;
+          if (Math.random() < 0.35) spawnBurstParticles(d.mesh.position.clone().add(new THREE.Vector3(0, 1.0, 0)), 0xff6d00, 1);
+        }
+
+        if (d.isClone) {
+          d.cloneLife -= dt;
+          if (d.cloneLife <= 0) {
+            spawnBurstParticles(d.mesh.position.clone().add(new THREE.Vector3(0, 1.0, 0)), 0xcfd8dc, 10);
+            scene.remove(d.mesh); deerList.splice(i, 1); continue;
+          }
+        }
+
+        if (d.freezeTimer > 0) {
+          d.freezeTimer -= dt; d.iceBlock.visible = true;
+          if (d.freezeTimer <= 0) { d.iceBlock.visible = false; playSound('ice'); spawnBurstParticles(d.mesh.position.clone().add(new THREE.Vector3(0, 1, 0)), 0x80deea, 16); }
+        } else d.iceBlock.visible = false;
+
+        d.aura.visible = (d.revealedTimer > 0 && myRole === 'archer');
+        d.aura.rotation.y += 3 * dt;
+
+        if (d.isImposter && revengeMode) {
+          d.uprightPivot.rotation.x += (-Math.PI / 2 - d.uprightPivot.rotation.x) * 8 * dt;
+          d.uprightPivot.position.y += (1.1 - d.uprightPivot.position.y) * 8 * dt;
+          d.darkBow.visible = true;
+        }
+
+        let targetOpacity = 1.0;
+        if (d.invisTimer > 0) targetOpacity = (myRole === 'deer' && d.isImposter) ? 0.25 : 0.0;
+        else if (d.camoTimer > 0) targetOpacity = (myRole === 'deer' && d.isImposter) ? 0.35 : 0.14;
+        d.bodyMat.opacity = targetOpacity; d.bellyMat.opacity = targetOpacity; d.antMat.opacity = targetOpacity;
+
+        let targetPitch = (d.isGrazing || d.state === 'graze') ? 1.15 : 0;
+        d.neck.rotation.x += (targetPitch - d.neck.rotation.x) * 6 * dt;
+        d.neck.rotation.z = d.emoteTimer > 0 ? Math.sin(clock.elapsedTime * 18) * 0.35 : 0;
+
+        if (d.netSpeed > 0.3 && Math.random() < 0.16) {
+          const fp = new THREE.Mesh(new THREE.CircleGeometry(0.18, 6), new THREE.MeshBasicMaterial({ color: d.isImposter ? 0xff3d00 : 0x00e5ff, transparent: true, opacity: 0.8 }));
+          fp.rotation.x = -Math.PI / 2;
+          fp.position.set(d.mesh.position.x, getGroundHeight(d.mesh.position.x, d.mesh.position.z) + 0.06, d.mesh.position.z);
+          fp.visible = eagleVisionTimer > 0;
+          scene.add(fp); footprints.push({ mesh: fp, life: 12 });
+        }
+
+        if (myRole === 'deer' && d.isImposter) continue;
+
+        if ((gameMode === 'host' && d.isImposter) || (gameMode === 'guest' && !d.isClone)) {
+          d.mesh.position.lerp(d.targetPos, 13 * dt);
+          d.mesh.rotation.y = d.targetRot;
+          if (d.netSpeed > 0.2) {
+            d.walkPhase += d.netSpeed * 2.5 * dt;
+            const swing = Math.sin(d.walkPhase) * 0.55;
+            d.legs[0].rotation.x = swing; d.legs[3].rotation.x = swing;
+            d.legs[1].rotation.x = -swing; d.legs[2].rotation.x = -swing;
+          } else d.legs.forEach(l => l.rotation.x *= 0.85);
+          continue;
+        }
+
+        if (d.freezeTimer > 0 || d.stunTimer > 0) { d.netSpeed = 0; continue; }
+
+        d.timer -= dt;
+        if (d.timer <= 0 && !d.isClone) {
+          if (d.isImposter && gameMode === 'solo_archer') {
+            d.state = revengeMode ? 'hunt' : (camDir.dot(d.mesh.position.clone().sub(camera.position).normalize()) > 0.65 ? 'graze' : 'walk');
+          } else d.state = ['idle', 'walk', 'graze'][Math.floor(Math.random() * 3)];
+          d.timer = 2.5 + Math.random() * 4;
+          d.angle = Math.random() * Math.PI * 2;
+        }
+
+        if (d.state === 'hunt' && d.isImposter && revengeMode) {
+          const toArcher = camera.position.clone().sub(d.mesh.position); toArcher.y = 0;
+          const dist = toArcher.length(); toArcher.normalize();
+          d.mesh.rotation.y = Math.atan2(toArcher.x, toArcher.z);
+          const spd = 8.8;
+          const hit = moveWithWallSlide(d.mesh.position, toArcher.x * spd * dt, toArcher.z * spd * dt, 0.95);
+          if (hit) {
+            const side = new THREE.Vector3(-toArcher.z, 0, toArcher.x);
+            moveWithWallSlide(d.mesh.position, side.x * spd * dt, side.z * spd * dt, 0.95);
+          }
+          d.mesh.position.y = getGroundHeight(d.mesh.position.x, d.mesh.position.z);
+          d.walkPhase += spd * 2.5 * dt;
+          const swing = Math.sin(d.walkPhase) * 0.55;
+          d.legs[0].rotation.x = swing; d.legs[3].rotation.x = swing;
+          d.legs[1].rotation.x = -swing; d.legs[2].rotation.x = -swing;
+          aiShootCooldown -= dt;
+          if (aiShootCooldown <= 0 && dist < 48) {
+            aiShootCooldown = 2.4;
+            spawnVisualArrow(d.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0)), camera.position.clone().sub(d.mesh.position.clone().add(new THREE.Vector3(0, 1.8, 0))).normalize().multiplyScalar(52), 'dark', true);
+          }
+        } else if (d.state === 'walk' || d.state === 'sprint') {
+          const spd = (d.state === 'sprint' ? 7.2 : d.speed) * (d.slowTimer > 0 ? 0.5 : 1);
+          d.mesh.rotation.y = d.angle;
+          const hit = moveWithWallSlide(d.mesh.position, Math.sin(d.angle) * spd * dt, Math.cos(d.angle) * spd * dt, 1.0);
+          if (hit) d.angle += Math.PI * 0.55 + (Math.random() - 0.5) * 0.4;
+          d.mesh.position.y = getGroundHeight(d.mesh.position.x, d.mesh.position.z);
+          d.stuckTimer += dt;
+          if (d.stuckTimer >= 1.5) {
+            if (d.mesh.position.distanceTo(d.lastCheckPos) < 1.2) d.angle = Math.atan2(-d.mesh.position.x, -d.mesh.position.z) + (Math.random() - 0.5);
+            d.lastCheckPos.copy(d.mesh.position); d.stuckTimer = 0;
+          }
+          d.walkPhase += spd * 2.5 * dt;
+          const swing = Math.sin(d.walkPhase) * 0.55;
+          d.legs[0].rotation.x = swing; d.legs[3].rotation.x = swing;
+          d.legs[1].rotation.x = -swing; d.legs[2].rotation.x = -swing;
+          d.netSpeed = spd;
+        } else {
+          d.legs.forEach(l => l.rotation.x *= 0.85); d.netSpeed = 0;
+        }
+      }
+
+      // --- ARROWS & HIT DETECTION ---
+      for (let i = flyingArrows.length - 1; i >= 0; i--) {
+        const a = flyingArrows[i];
+        if (a.stuck) {
+          a.life -= dt; if (a.life <= 0) { scene.remove(a.mesh); flyingArrows.splice(i, 1); } continue;
+        }
+        const prevPos = a.mesh.position.clone();
+        a.vel.y -= a.grav * dt;
+        const nextPos = prevPos.clone().addScaledVector(a.vel, dt);
+        a.mesh.position.copy(nextPos);
+        a.mesh.lookAt(nextPos.clone().add(a.vel));
+
+        if (!a.fromDeer && currentBow === 1 && Math.random() < 0.5) spawnBurstParticles(nextPos, 0xffd700, 1);
+        if (a.atype === 'agni' && Math.random() < 0.6) spawnBurstParticles(nextPos, 0xff6d00, 1);
+        if (a.atype === 'indra' && Math.random() < 0.5) spawnBurstParticles(nextPos, 0x00e5ff, 1);
+
+        if (gameMode !== 'guest' && finaleTimer <= 0) {
+          if (a.fromDeer) {
+            const bCenter = myRole === 'archer' ? camera.position.clone().sub(new THREE.Vector3(0, 0.7, 0)) : archerAvatar.position.clone().add(new THREE.Vector3(0, 1.2, 0));
+            if (distToSegment(bCenter, prevPos, nextPos) < 1.35) {
+              scene.remove(a.mesh); flyingArrows.splice(i, 1);
+              archerHp--; playSound('strike');
+              showToast(`HIT BY DARK ARROW! BOWMAN HP: ${archerHp}/2`);
+              if (archerHp <= 0) triggerCinematicFinale(false, 'IMPOSTER DEER WINS!', 'The Standing Imposter eliminated the Bowman!');
+              continue;
+            }
+          } else {
+            let hitDeer = false;
+            for (let j = deerList.length - 1; j >= 0; j--) {
+              const d = deerList[j];
+              if (distToSegment(d.mesh.position.clone().add(new THREE.Vector3(0, 1.1, 0)), prevPos, nextPos) < 1.35) {
+                scene.remove(a.mesh); flyingArrows.splice(i, 1); hitDeer = true;
+
+                if (d.isClone) {
+                  spawnBurstParticles(d.mesh.position.clone().add(new THREE.Vector3(0, 1, 0)), 0xcfd8dc, 18);
+                  scene.remove(d.mesh); deerList.splice(j, 1);
+                  showToast('FAKE CLONE DESTROYED! (NO STRIKE)');
+                  break;
+                }
+
+                if (a.atype === 'agni') {
+                  d.burnTimer = 10.0; triggerAgniZone(d.mesh.position);
+                  showToast('AGNI ASTRA! 10s BURN TRAIL & FIRE ZONE!');
+                } else if (a.atype === 'indra') {
+                  triggerIndrastraBurst(d.mesh.position);
+                } else if (a.atype === 'ice') {
+                  d.freezeTimer = 4.5; playSound('ice'); showToast('ICE ARROW! FROZEN FOR 4.5s!');
+                } else if (a.atype === 'frost') {
+                  spawnShockwave(d.mesh.position, 0x00e5ff);
+                  deerList.forEach(od => { if (od.mesh.position.distanceTo(d.mesh.position) < 16) od.slowTimer = 5; });
+                  playSound('ice'); showToast('FROST BURST! NEARBY DEER SLOWED!');
+                } else if (a.atype === 'brahmastra') {
+                  triggerBrahmastraStorm(nextPos);
+                } else {
+                  if (d.isImposter) triggerCinematicFinale(true, 'BOWMAN WINS!', 'Bullseye! You eliminated the Imposter Deer!');
+                  else {
+                    playSound('strike'); strikes++;
+                    document.getElementById('strikes').textContent = strikes;
+                    showToast(`INNOCENT DEER! STRIKE ${strikes}/7`);
+                    respawnInnocentDeer(d);
+                    if (conn && conn.open) conn.send({ t: 'strike', strikes });
+                    if (strikes >= 7 && !revengeMode) activateRevengeMode();
+                  }
+                }
+                break;
+              }
+            }
+            if (hitDeer) continue;
+          }
+        }
+
+        const groundY = getGroundHeight(nextPos.x, nextPos.z);
+        if (nextPos.y <= groundY + 0.15 || obstacles.some(o => o.r < 12 && Math.hypot(nextPos.x - o.x, nextPos.z - o.z) < o.r && nextPos.y < groundY + 4.5)) {
+          a.stuck = true; playSound('thud');
+          if (a.atype === 'agni' && gameMode !== 'guest') triggerAgniZone(nextPos);
+          else if (a.atype === 'indra' && gameMode !== 'guest') triggerIndrastraBurst(nextPos);
+          else if (a.atype === 'frost') {
+            spawnShockwave(nextPos, 0x00e5ff);
+            deerList.forEach(od => { if (od.mesh.position.distanceTo(nextPos) < 16) od.slowTimer = 5; });
+          } else if (a.atype === 'brahmastra' && gameMode !== 'guest') triggerBrahmastraStorm(nextPos);
+        }
+      }
+
+      uiTick += rawDt;
+      if (uiTick >= 0.25) { uiTick = 0; updateControlsUI(); }
+
+      netTimer += rawDt;
+      if (conn && conn.open && netTimer >= 0.05) {
+        netTimer = 0;
+        if (gameMode === 'host') {
+          conn.send({
+            t: 'state', timeLeft, strikes, fogTimer: fogEventTimer, stormTimer: brahmaStormTimer, revenge: revengeMode,
+            ax: camera.position.x, ay: camera.position.y, az: camera.position.z, ayaw: yaw,
+            deer: deerList.filter(d => !d.isClone).map(d => ({
+              x: d.mesh.position.x, y: d.mesh.position.y, z: d.mesh.position.z,
+              rotY: d.mesh.rotation.y, graze: d.state === 'graze', spd: d.netSpeed,
+              slow: d.slowTimer, frz: d.freezeTimer, brn: d.burnTimer
+            }))
+          });
+        } else if (gameMode === 'guest') {
+          const myDeer = deerList.find(d => d.isImposter);
+          if (myDeer) {
+            conn.send({
+              t: 'imp', x: myDeer.mesh.position.x, y: myDeer.mesh.position.y, z: myDeer.mesh.position.z,
+              rotY: myDeer.mesh.rotation.y, isGrazing: deerGrazing, speed: myDeer.netSpeed,
+              invis: myDeer.invisTimer, camo: myDeer.camoTimer, emote: myDeer.emoteTimer
+            });
+          }
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    function triggerAgniZone(pos) {
+      playSound('fire');
+      const ring = new THREE.Mesh(new THREE.CircleGeometry(5.5, 24), new THREE.MeshBasicMaterial({ color: 0xff6d00, transparent: true, opacity: 0.42, side: THREE.DoubleSide }));
+      ring.rotation.x = -Math.PI / 2;
+      const p = new THREE.Vector3(pos.x, getGroundHeight(pos.x, pos.z) + 0.14, pos.z);
+      ring.position.copy(p); scene.add(ring);
+      fireZones.push({ mesh: ring, pos: p, life: 6.0 });
+    }
+
+    function triggerIndrastraBurst(pos) {
+      playSound('electric');
+      flashScreen('rgba(0, 229, 255, 0.35)', 120);
+      spawnShockwave(pos, 0x00e5ff, 65);
+      let cleared = 0;
+      for (let j = deerList.length - 1; j >= 0; j--) {
+        const d = deerList[j];
+        if (d.mesh.position.distanceTo(pos) < 12) {
+          if (d.isClone) {
+            spawnBurstParticles(d.mesh.position.clone().add(new THREE.Vector3(0, 1, 0)), 0x00e5ff, 14);
+            scene.remove(d.mesh); deerList.splice(j, 1); cleared++;
+          } else if (d.isImposter) {
+            d.stunTimer = 2.2;
+          }
+        }
+      }
+      showToast(cleared > 0 ? `INDRASTRA! ${cleared} CLONES VAPORIZED!` : 'INDRASTRA ELECTRIC BURST!');
+    }
+
+    function triggerBrahmastraStorm(pos) {
+      playSound('thunder');
+      brahmaStormTimer = 5.5;
+      flashScreen('rgba(255, 225, 100, 0.65)', 180);
+      spawnShockwave(pos, 0xffd700);
+      const imp = deerList.find(d => d.isImposter);
+      if (imp) { imp.revealedTimer = 5.0; imp.invisTimer = 0; imp.camoTimer = 0; }
+      if (myRole === 'archer') showToast('BRAHMASTRA STORM! IMPOSTER REVEALED FOR 5s!');
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
